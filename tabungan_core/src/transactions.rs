@@ -1,0 +1,94 @@
+use crate::models::Transaction;
+use rusqlite::{params, Connection, Result};
+
+/// Menambah transaksi baru ('income', 'expense', atau 'transfer') dan mengembalikan ID-nya
+pub fn add_transaction(
+    conn: &Connection,
+    kind: &str,
+    amount: i64,
+    wallet_id: i64,
+    to_wallet_id: Option<i64>,
+    category_id: Option<i64>,
+    note: Option<&str>,
+    transaction_date: i64,
+    created_at: i64,
+) -> Result<i64> {
+    conn.execute(
+        "INSERT INTO transactions (
+            type, amount, wallet_id, to_wallet_id, category_id, note, transaction_date, created_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+        params![
+            kind,
+            amount,
+            wallet_id,
+            to_wallet_id,
+            category_id,
+            note,
+            transaction_date,
+            created_at
+        ],
+    )?;
+    Ok(conn.last_insert_rowid())
+}
+
+/// Mengambil daftar transaksi terbaru (bisa dibatasi jumlahnya dengan `limit`)
+pub fn get_transactions(conn: &Connection, limit: i64) -> Result<Vec<Transaction>> {
+    let mut stmt = conn.prepare(
+        "SELECT id, type, amount, wallet_id, to_wallet_id, category_id, note, transaction_date, created_at
+         FROM transactions
+         ORDER BY transaction_date DESC, id DESC
+         LIMIT ?1",
+    )?;
+
+    let rows = stmt.query_map(params![limit], |row| {
+        Ok(Transaction {
+            id: row.get(0)?,
+            kind: row.get(1)?,
+            amount: row.get(2)?,
+            wallet_id: row.get(3)?,
+            to_wallet_id: row.get(4)?,
+            category_id: row.get(5)?,
+            note: row.get(6)?,
+            transaction_date: row.get(7)?,
+            created_at: row.get(8)?,
+        })
+    })?;
+
+    let mut items = Vec::new();
+    for item in rows {
+        items.push(item?);
+    }
+    Ok(items)
+}
+
+/// Menghitung saldo real-time satu dompet langsung dari SQLite
+pub fn get_wallet_balance(conn: &Connection, wallet_id: i64) -> Result<i64> {
+    let initial: i64 = conn.query_row(
+        "SELECT initial_balance FROM wallets WHERE id = ?1",
+        params![wallet_id],
+        |row| row.get(0),
+    )?;
+
+    let net_change: i64 = conn.query_row(
+        "SELECT COALESCE(SUM(
+            CASE
+                WHEN type = 'income' AND wallet_id = ?1 THEN amount
+                WHEN type = 'expense' AND wallet_id = ?1 THEN -amount
+                WHEN type = 'transfer' AND wallet_id = ?1 THEN -amount
+                WHEN type = 'transfer' AND to_wallet_id = ?1 THEN amount
+                ELSE 0
+            END
+        ), 0)
+        FROM transactions
+        WHERE wallet_id = ?1 OR to_wallet_id = ?1",
+        params![wallet_id],
+        |row| row.get(0),
+    )?;
+
+    Ok(initial + net_change)
+}
+
+/// Menghapus transaksi berdasarkan ID
+pub fn delete_transaction(conn: &Connection, id: i64) -> Result<usize> {
+    conn.execute("DELETE FROM transactions WHERE id = ?1", params![id])
+}

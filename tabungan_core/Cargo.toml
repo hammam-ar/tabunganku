@@ -1,0 +1,16 @@
+[package]
+name = "tabungan_core"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "tabungan_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+uniffi = { version = "0.28", features = ["cli"] }
+thiserror = "1.0"
+
+[build-dependencies]
+uniffi = { version = "0.28", features = ["build"] }
