@@ -20,6 +20,8 @@ import uniffi.tabungan_core.TabunganApp
 import uniffi.tabungan_core.Transaction
 import uniffi.tabungan_core.Wallet
 import java.io.File
+import android.content.Context
+import androidx.compose.foundation.isSystemInDarkTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -40,9 +42,30 @@ class MainActivity : ComponentActivity() {
             core.addCategory("Gaji", "income")
         }
 
+        val prefs = getSharedPreferences("tabungan_prefs", Context.MODE_PRIVATE)
+        val savedThemeName = prefs.getString("theme_mode", ThemeMode.SYSTEM.name)
+        val initialTheme = runCatching { ThemeMode.valueOf(savedThemeName ?: ThemeMode.SYSTEM.name) }
+            .getOrDefault(ThemeMode.SYSTEM)
+
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                MainScreen(core = core)
+            var themeMode by remember { mutableStateOf(initialTheme) }
+            val useDarkTheme = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.DARK -> true
+                ThemeMode.LIGHT -> false
+            }
+
+            MaterialTheme(
+                colorScheme = if (useDarkTheme) darkColorScheme() else lightColorScheme()
+            ) {
+                MainScreen(
+                    core = core,
+                    themeMode = themeMode,
+                    onThemeModeChange = { mode ->
+                        themeMode = mode
+                        prefs.edit().putString("theme_mode", mode.name).apply()
+                    }
+                )
             }
         }
     }
@@ -50,7 +73,11 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MainScreen(core: TabunganApp) {
+fun MainScreen(
+    core: TabunganApp,
+    themeMode: ThemeMode,
+    onThemeModeChange: (ThemeMode) -> Unit
+) {
     var selectedTab by remember { mutableIntStateOf(0) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
@@ -130,9 +157,21 @@ fun MainScreen(core: TabunganApp) {
                     totalBalance = totalBalance,
                     onArchiveWallet = { id -> core.archiveWallet(id); refreshKey++ }
                 )
-                4 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Other (segera hadir)", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    4 -> OtherTab(
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
+                    expenseCategories = expenseCategories,
+                    incomeCategories = incomeCategories,
+                    onAddCategory = { showAddCategoryDialog = true },
+                    onArchiveCategory = { id -> core.archiveCategory(id); refreshKey++ },
+                    onQuickAddWallet = { name ->
+                        // Hindari duplikat kalau nama akun sudah ada
+                        if (wallets.none { it.name.equals(name, ignoreCase = true) }) {
+                            core.addWallet(name, 0L)
+                            refreshKey++
+                        }
+                    }
+                )
             }
         }
     }
