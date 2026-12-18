@@ -54,3 +54,11 @@ pub fn archive_category(conn: &Connection, id: i64) -> Result<usize> {
         params![id],
     )
 }
+
+pub fn unarchive_category(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute(
+        "UPDATE categories SET is_archived = 0 WHERE id = ?1",
+        params![id],
+    )?;
+    Ok(())
+}

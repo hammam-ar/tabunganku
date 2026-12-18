@@ -9,6 +9,7 @@ pub fn init_db(db_path: &str) -> Result<Connection> {
     conn.execute_batch("PRAGMA foreign_keys = ON;")?;
 
     create_tables(&conn)?;
+    migrate_tables(&conn)?;
 
     Ok(conn)
 }
@@ -20,6 +21,7 @@ fn create_tables(conn: &Connection) -> Result<()> {
         CREATE TABLE IF NOT EXISTS wallets (
             id              INTEGER PRIMARY KEY AUTOINCREMENT,
             name            TEXT NOT NULL,
+            type            TEXT NOT NULL DEFAULT 'Bank',
             initial_balance INTEGER NOT NULL DEFAULT 0,
             is_archived     INTEGER NOT NULL DEFAULT 0 CHECK (is_archived IN (0, 1))
         );
@@ -37,6 +39,7 @@ fn create_tables(conn: &Connection) -> Result<()> {
             id               INTEGER PRIMARY KEY AUTOINCREMENT,
             type             TEXT NOT NULL CHECK (type IN ('income', 'expense', 'transfer')),
             amount           INTEGER NOT NULL CHECK (amount > 0),
+            admin_fee        INTEGER NOT NULL DEFAULT 0 CHECK (admin_fee >= 0),
             wallet_id        INTEGER NOT NULL,
             to_wallet_id     INTEGER,
             category_id      INTEGER,
@@ -71,6 +74,41 @@ fn create_tables(conn: &Connection) -> Result<()> {
         CREATE INDEX IF NOT EXISTS idx_bills_due_date ON bills(due_date);
         ",
     )?;
+
+    Ok(())
+}
+
+/// Migrasi aman untuk database lama agar tidak kehilangan data
+fn migrate_tables(conn: &Connection) -> Result<()> {
+    let has_wallet_type: bool = conn
+        .prepare("PRAGMA table_info(wallets)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .filter_map(Result::ok)
+        .any(|col| col == "type");
+
+    if !has_wallet_type {
+        conn.execute(
+            "ALTER TABLE wallets ADD COLUMN type TEXT NOT NULL DEFAULT 'Bank'",
+            [],
+        )?;
+        conn.execute(
+            "UPDATE wallets SET type = 'Investasi' WHERE lower(name) LIKE '%bibit%' OR lower(name) LIKE '%invest%'",
+            [],
+        )?;
+    }
+
+    let has_admin_fee: bool = conn
+        .prepare("PRAGMA table_info(transactions)")?
+        .query_map([], |row| row.get::<_, String>(1))?
+        .filter_map(Result::ok)
+        .any(|col| col == "admin_fee");
+
+    if !has_admin_fee {
+        conn.execute(
+            "ALTER TABLE transactions ADD COLUMN admin_fee INTEGER NOT NULL DEFAULT 0",
+            [],
+        )?;
+    }
 
     Ok(())
 }

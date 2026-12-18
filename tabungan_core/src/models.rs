@@ -1,7 +1,8 @@
-#[derive(Debug, Clone, PartialEq, uniffi::Record)]
+#[derive(Debug, Clone, uniffi::Record)]
 pub struct Wallet {
     pub id: i64,
     pub name: String,
+    pub wallet_type: String,
     pub initial_balance: i64,
     pub is_archived: bool,
 }
@@ -19,6 +20,7 @@ pub struct Transaction {
     pub id: i64,
     pub kind: String, // "income", "expense", atau "transfer"
     pub amount: i64,
+    pub admin_fee: i64,
     pub wallet_id: i64,
     pub to_wallet_id: Option<i64>,
     pub category_id: Option<i64>,

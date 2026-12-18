@@ -4,8 +4,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
@@ -16,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uniffi.tabungan_core.Category
 import uniffi.tabungan_core.Wallet
@@ -26,7 +29,7 @@ enum class ThemeMode(val label: String) {
     LIGHT("Terang")
 }
 
-private val storageTypes = listOf("Cash", "Bank", "E-Wallet", "Digital Bank")
+private val storageTypes = listOf("Cash", "Bank", "E-Wallet", "Digital Bank", "Investasi")
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -34,18 +37,26 @@ fun OtherTab(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
     wallets: List<Wallet>,
+    archivedWallets: List<Wallet>,
+    onEditWallet: (Wallet) -> Unit,
     onArchiveWallet: (Long) -> Unit,
+    onUnarchiveWallet: (Long) -> Unit,
+    onDeleteWallet: (Long) -> Unit,
     expenseCategories: List<Category>,
     incomeCategories: List<Category>,
+    archivedCategories: List<Category>,
     onAddCategory: () -> Unit,
     onArchiveCategory: (Long) -> Unit,
+    onUnarchiveCategory: (Long) -> Unit,
     onAddStorageClick: () -> Unit,
     onBackupClick: () -> Unit,
     onRestoreClick: () -> Unit
 ) {
     var showStorageSheet by remember { mutableStateOf(false) }
     var showCategorySheet by remember { mutableStateOf(false) }
+    var showArchiveSheet by remember { mutableStateOf(false) }
     var catTab by remember { mutableIntStateOf(0) } // 0 = Pengeluaran, 1 = Pemasukan
+    var archiveTab by remember { mutableIntStateOf(0) } // 0 = Penyimpanan, 1 = Kategori
 
     LazyColumn(
         modifier = Modifier
@@ -179,7 +190,53 @@ fun OtherTab(
             }
         }
 
-        // 4. Backup & Restore Data
+        // 4. Arsip (Unarchive & Hapus Permanen Penyimpanan / Unarchive Kategori)
+        item {
+            ElevatedCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { showArchiveSheet = true }
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Archive,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Column {
+                            Text(
+                                text = "Arsip",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = "${archivedWallets.size} penyimpanan • ${archivedCategories.size} kategori",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    Icon(
+                        imageVector = Icons.Rounded.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+
+        // 5. Backup & Restore Data
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -239,9 +296,7 @@ fun OtherTab(
 
     // Bottom Sheet: Tipe Penyimpanan
     if (showStorageSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showStorageSheet = false }
-        ) {
+        ModalBottomSheet(onDismissRequest = { showStorageSheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -285,17 +340,35 @@ fun OtherTab(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(wallet.name, style = MaterialTheme.typography.bodyLarge)
-                                if (wallets.size > 1) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(wallet.name, style = MaterialTheme.typography.bodyLarge)
+                                    Text(
+                                        text = wallet.walletType,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+                                Row {
                                     TextButton(
-                                        onClick = { onArchiveWallet(wallet.id) },
+                                        onClick = { onEditWallet(wallet) },
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                     ) {
                                         Text(
-                                            text = "Arsip",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.error
+                                            text = "Edit",
+                                            style = MaterialTheme.typography.labelSmall
                                         )
+                                    }
+                                    if (wallets.size > 1) {
+                                        TextButton(
+                                            onClick = { onArchiveWallet(wallet.id) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) {
+                                            Text(
+                                                text = "Arsip",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -311,9 +384,7 @@ fun OtherTab(
 
     // Bottom Sheet: Kategori
     if (showCategorySheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showCategorySheet = false }
-        ) {
+        ModalBottomSheet(onDismissRequest = { showCategorySheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -393,6 +464,136 @@ fun OtherTab(
             }
         }
     }
+
+    // Bottom Sheet: Arsip (Unarchive & Hapus Permanen)
+    if (showArchiveSheet) {
+        ModalBottomSheet(onDismissRequest = { showArchiveSheet = false }) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    text = "Data Diarsipkan",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.height(8.dp))
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = archiveTab == 0,
+                        onClick = { archiveTab = 0 },
+                        label = { Text("Penyimpanan (${archivedWallets.size})") }
+                    )
+                    FilterChip(
+                        selected = archiveTab == 1,
+                        onClick = { archiveTab = 1 },
+                        label = { Text("Kategori (${archivedCategories.size})") }
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(8.dp))
+
+                if (archiveTab == 0) {
+                    if (archivedWallets.isEmpty()) {
+                        Text(
+                            text = "Tidak ada penyimpanan yang diarsipkan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 360.dp)
+                        ) {
+                            items(archivedWallets, key = { "arch_w_${it.id}" }) { wallet ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(wallet.name, style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            text = wallet.walletType,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    Row {
+                                        TextButton(
+                                            onClick = { onUnarchiveWallet(wallet.id) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("Pulihkan")
+                                        }
+                                        TextButton(
+                                            onClick = { onDeleteWallet(wallet.id) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) {
+                                            Text(
+                                                text = "Hapus",
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                    }
+                                }
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            }
+                        }
+                    }
+                } else {
+                    if (archivedCategories.isEmpty()) {
+                        Text(
+                            text = "Tidak ada kategori yang diarsipkan.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 16.dp)
+                        )
+                    } else {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(max = 360.dp)
+                        ) {
+                            items(archivedCategories, key = { "arch_c_${it.id}" }) { cat ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 6.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column {
+                                        Text(cat.name, style = MaterialTheme.typography.bodyLarge)
+                                        Text(
+                                            text = if (cat.kind == "income") "Pemasukan" else "Pengeluaran",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    TextButton(onClick = { onUnarchiveCategory(cat.id) }) {
+                                        Text("Pulihkan")
+                                    }
+                                }
+                                HorizontalDivider(
+                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -446,7 +647,7 @@ fun AddStorageDialog(
                     value = accountName,
                     onValueChange = { accountName = it },
                     label = { Text("Nama Akun") },
-                    placeholder = { Text("Misal: BRI, Jago, GoPay, Cash") },
+                    placeholder = { Text("Misal: BRI, Jago, GoPay, Bibit, Cash") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -463,6 +664,99 @@ fun AddStorageDialog(
                 enabled = accountName.trim().isNotEmpty()
             ) {
                 Text("Simpan")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal")
+            }
+        }
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EditStorageDialog(
+    wallet: Wallet,
+    onDismiss: () -> Unit,
+    onSave: (name: String, type: String, initialBalance: Long) -> Unit
+) {
+    var selectedType by remember(wallet) {
+        mutableStateOf(
+            storageTypes.firstOrNull { it.equals(wallet.walletType, ignoreCase = true) }
+                ?: storageTypes.first()
+        )
+    }
+    var dropdownExpanded by remember { mutableStateOf(false) }
+    var accountName by remember(wallet) { mutableStateOf(wallet.name) }
+    var balanceText by remember(wallet) { mutableStateOf(wallet.initialBalance.toString()) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Edit Penyimpanan") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ExposedDropdownMenuBox(
+                    expanded = dropdownExpanded,
+                    onExpandedChange = { dropdownExpanded = !dropdownExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = selectedType,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Tipe Penyimpanan") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = dropdownExpanded,
+                        onDismissRequest = { dropdownExpanded = false }
+                    ) {
+                        storageTypes.forEach { type ->
+                            DropdownMenuItem(
+                                text = { Text(type) },
+                                onClick = {
+                                    selectedType = type
+                                    dropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = accountName,
+                    onValueChange = { accountName = it },
+                    label = { Text("Nama Akun") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+
+                OutlinedTextField(
+                    value = balanceText,
+                    onValueChange = { balanceText = it.filter { c -> c.isDigit() } },
+                    label = { Text("Saldo Awal (Rp)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val trimmed = accountName.trim()
+                    if (trimmed.isNotEmpty()) {
+                        onSave(trimmed, selectedType, balanceText.toLongOrNull() ?: 0L)
+                    }
+                },
+                enabled = accountName.trim().isNotEmpty()
+            ) {
+                Text("Perbarui")
             }
         },
         dismissButton = {

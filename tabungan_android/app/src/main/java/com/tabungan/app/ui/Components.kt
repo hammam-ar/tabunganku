@@ -117,16 +117,31 @@ fun AddTransactionDialog(
         toWalletId: Long?,
         categoryId: Long?,
         note: String,
-        txDate: Long
+        txDate: Long,
+        adminFee: Long
     ) -> Unit
 ) {
     var kind by remember { mutableStateOf(initialTx?.kind ?: "expense") }
     var amountText by remember { mutableStateOf(initialTx?.amount?.toString() ?: "") }
     var note by remember { mutableStateOf(initialTx?.note ?: "") }
+    var adminFeeText by remember {
+        mutableStateOf(initialTx?.adminFee?.takeIf { it > 0L }?.toString() ?: "")
+    }
+
+    // Filter dompet langsung dari backend: Investasi hanya boleh dipilih di mode Transfer
+    val availableSourceWallets = remember(kind, wallets) {
+        if (kind == "transfer") {
+            wallets
+        } else {
+            wallets.filter { !it.walletType.equals("Investasi", ignoreCase = true) }
+        }
+    }
 
     var selectedWallet by remember {
         mutableStateOf(
-            initialTx?.let { tx -> wallets.find { it.id == tx.walletId } } ?: wallets.firstOrNull()
+            initialTx?.let { tx -> wallets.find { it.id == tx.walletId } }
+                ?: availableSourceWallets.firstOrNull()
+                ?: wallets.firstOrNull()
         )
     }
     var walletExpanded by remember { mutableStateOf(false) }
@@ -138,6 +153,13 @@ fun AddTransactionDialog(
         )
     }
     var toWalletExpanded by remember { mutableStateOf(false) }
+
+    // Kalau pindah dari Transfer ke Masuk/Keluar dan dompet yang terpilih ternyata Investasi, alihkan otomatis
+    LaunchedEffect(kind, availableSourceWallets) {
+        if (selectedWallet == null || availableSourceWallets.none { it.id == selectedWallet?.id }) {
+            selectedWallet = availableSourceWallets.firstOrNull()
+        }
+    }
 
     val filteredCategories = remember(kind, categories) {
         categories.filter { it.kind == kind }
@@ -212,7 +234,7 @@ fun AddTransactionDialog(
                         expanded = walletExpanded,
                         onDismissRequest = { walletExpanded = false }
                     ) {
-                        wallets.forEach { w ->
+                        availableSourceWallets.forEach { w ->
                             DropdownMenuItem(
                                 text = { Text(w.name) },
                                 onClick = {
@@ -260,6 +282,15 @@ fun AddTransactionDialog(
                             }
                         }
                     }
+
+                    OutlinedTextField(
+                        value = adminFeeText,
+                        onValueChange = { adminFeeText = it.filter { c -> c.isDigit() } },
+                        label = { Text("Biaya Admin (opsional, Rp)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 } else {
                     ExposedDropdownMenuBox(
                         expanded = categoryExpanded,
@@ -324,6 +355,11 @@ fun AddTransactionDialog(
             Button(
                 onClick = {
                     val walletId = selectedWallet?.id ?: return@Button
+                    val fee = if (kind == "transfer") {
+                        adminFeeText.toLongOrNull() ?: 0L
+                    } else {
+                        0L
+                    }
                     onSave(
                         kind,
                         amount,
@@ -331,7 +367,8 @@ fun AddTransactionDialog(
                         if (kind == "transfer") selectedToWallet?.id else null,
                         if (kind == "transfer") null else selectedCategory?.id,
                         note.trim(),
-                        txDateMillis / 1000L
+                        txDateMillis / 1000L,
+                        fee
                     )
                 },
                 enabled = valid
@@ -384,16 +421,21 @@ fun AddBillDialog(
     val initialIsAuto = initialBill?.note?.contains(AUTO_DEBIT_TAG) == true
     val initialCleanNote = initialBill?.note?.replace(AUTO_DEBIT_TAG, "")?.trim() ?: ""
 
+    // Filter dompet: Investasi tidak boleh dipilih sebagai pembayaran tagihan
+    val payableWallets = remember(wallets) {
+        wallets.filter { !it.walletType.equals("Investasi", ignoreCase = true) }
+    }
+
     var name by remember { mutableStateOf(initialBill?.name ?: "") }
     var amountText by remember { mutableStateOf(initialBill?.amount?.toString() ?: "") }
     var isRecurring by remember { mutableStateOf(initialBill?.isRecurring ?: true) }
     var autoDeduct by remember { mutableStateOf(initialIsAuto) }
     var note by remember { mutableStateOf(initialCleanNote) }
 
-    var selectedWallet by remember {
+    var selectedWallet by remember(payableWallets) {
         mutableStateOf(
-            initialBill?.defaultWalletId?.let { id -> wallets.find { it.id == id } }
-                ?: wallets.firstOrNull()
+            initialBill?.defaultWalletId?.let { id -> payableWallets.find { it.id == id } }
+                ?: payableWallets.firstOrNull()
         )
     }
     var walletExpanded by remember { mutableStateOf(false) }
@@ -448,7 +490,7 @@ fun AddBillDialog(
                         expanded = walletExpanded,
                         onDismissRequest = { walletExpanded = false }
                     ) {
-                        wallets.forEach { w ->
+                        payableWallets.forEach { w ->
                             DropdownMenuItem(
                                 text = { Text(w.name) },
                                 onClick = {
@@ -566,10 +608,16 @@ fun PayBillDialog(
     onDismiss: () -> Unit,
     onConfirm: (walletId: Long) -> Unit
 ) {
-    var selectedWalletId by remember {
+    // Filter dompet: Investasi tidak boleh dipakai bayar tagihan
+    val payableWallets = remember(wallets) {
+        wallets.filter { !it.walletType.equals("Investasi", ignoreCase = true) }
+    }
+
+    var selectedWalletId by remember(payableWallets) {
         mutableStateOf(
-            bill.defaultWalletId?.takeIf { id -> wallets.any { it.id == id } }
-                ?: wallets.first().id
+            bill.defaultWalletId?.takeIf { id -> payableWallets.any { it.id == id } }
+                ?: payableWallets.firstOrNull()?.id
+                ?: -1L
         )
     }
 
@@ -580,38 +628,49 @@ fun PayBillDialog(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Nominal: ${formatRupiah(bill.amount)}", fontWeight = FontWeight.SemiBold)
                 Text("Pilih dompet pembayaran:", style = MaterialTheme.typography.bodySmall)
-                wallets.forEach { w ->
-                    val saldo = balances[w.id] ?: 0L
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable { selectedWalletId = w.id }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selectedWalletId == w.id,
-                            onClick = { selectedWalletId = w.id }
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column {
-                            Text(w.name, style = MaterialTheme.typography.bodyMedium)
-                            Text(
-                                "Saldo: ${formatRupiah(saldo)}",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = if (saldo < bill.amount) {
-                                    MaterialTheme.colorScheme.error
-                                } else {
-                                    MaterialTheme.colorScheme.onSurfaceVariant
-                                }
+                if (payableWallets.isEmpty()) {
+                    Text(
+                        "Tidak ada dompet non-investasi yang tersedia.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                } else {
+                    payableWallets.forEach { w ->
+                        val saldo = balances[w.id] ?: 0L
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { selectedWalletId = w.id }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedWalletId == w.id,
+                                onClick = { selectedWalletId = w.id }
                             )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Column {
+                                Text(w.name, style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "Saldo: ${formatRupiah(saldo)}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (saldo < bill.amount) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(onClick = { onConfirm(selectedWalletId) }) {
+            Button(
+                onClick = { onConfirm(selectedWalletId) },
+                enabled = selectedWalletId != -1L
+            ) {
                 Text("Bayar Sekarang")
             }
         },

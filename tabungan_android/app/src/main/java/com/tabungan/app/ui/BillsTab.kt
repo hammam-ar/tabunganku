@@ -230,7 +230,7 @@ private fun PendingBillRow(
     onPayClick: () -> Unit
 ) {
     val isAuto = bill.note?.contains(AUTO_DEBIT_TAG) == true
-    val isOverdue = bill.dueDate <= (System.currentTimeMillis() / 1000L)
+    val isDue = bill.dueDate <= (System.currentTimeMillis() / 1000L)
 
     ElevatedCard(
         modifier = Modifier
@@ -254,7 +254,7 @@ private fun PendingBillRow(
                 Text(
                     text = "${formatRupiah(bill.amount)} • ${formatDate(bill.dueDate)}",
                     style = MaterialTheme.typography.bodySmall,
-                    color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
+                    color = if (isDue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 if (bill.isRecurring || isAuto) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -275,11 +275,25 @@ private fun PendingBillRow(
                     }
                 }
             }
-            Button(
-                onClick = onPayClick,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
-            ) {
-                Text("Bayar", style = MaterialTheme.typography.labelMedium)
+
+            if (isAuto) {
+                Text(
+                    text = "Otomatis",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color(0xFF4CAF50),
+                    fontWeight = FontWeight.SemiBold
+                )
+            } else {
+                Button(
+                    onClick = onPayClick,
+                    enabled = isDue,
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "Bayar",
+                        style = MaterialTheme.typography.labelMedium
+                    )
+                }
             }
         }
     }

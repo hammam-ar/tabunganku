@@ -1,17 +1,25 @@
 package com.tabungan.app.ui
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 import uniffi.tabungan_core.Category
@@ -36,9 +44,16 @@ fun TransTab(
 ) {
     var viewMode by remember { mutableStateOf(TransViewMode.DAILY) }
     var selectedTx by remember { mutableStateOf<Transaction?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+    var isSearchExpanded by remember { mutableStateOf(false) }
+    var filterKind by remember { mutableStateOf("all") } // all, expense, income, transfer
 
+    val searchFocusRequester = remember { FocusRequester() }
     val pagerState = rememberPagerState(initialPage = INITIAL_PAGE) { INITIAL_PAGE * 2 }
     val coroutineScope = rememberCoroutineScope()
+
+    val walletMap = remember(wallets) { wallets.associateBy { it.id } }
+    val categoryMap = remember(categories) { categories.associateBy { it.id } }
 
     val baseCal = remember {
         Calendar.getInstance().apply {
@@ -52,14 +67,41 @@ fun TransTab(
 
     LaunchedEffect(viewMode) {
         pagerState.scrollToPage(INITIAL_PAGE)
+        if (viewMode == TransViewMode.MONTHLY) {
+            isSearchExpanded = false
+        }
+    }
+
+    LaunchedEffect(isSearchExpanded) {
+        if (isSearchExpanded) {
+            runCatching { searchFocusRequester.requestFocus() }
+        }
+    }
+
+    val searchedTransactions = remember(transactions, searchQuery, filterKind, walletMap, categoryMap) {
+        val q = searchQuery.trim().lowercase(Locale.getDefault())
+        transactions.filter { tx ->
+            val matchKind = filterKind == "all" || tx.kind == filterKind
+            if (!matchKind) return@filter false
+            if (q.isEmpty()) return@filter true
+
+            val note = tx.note?.lowercase(Locale.getDefault()).orEmpty()
+            val wName = walletMap[tx.walletId]?.name?.lowercase(Locale.getDefault()).orEmpty()
+            val toWName = tx.toWalletId?.let { walletMap[it]?.name?.lowercase(Locale.getDefault()) }.orEmpty()
+            val cName = tx.categoryId?.let { categoryMap[it]?.name?.lowercase(Locale.getDefault()) }.orEmpty()
+            val amountStr = tx.amount.toString()
+
+            note.contains(q) || wName.contains(q) || toWName.contains(q) || cName.contains(q) || amountStr.contains(q)
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(horizontal = 16.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
             FilterChip(
                 selected = viewMode == TransViewMode.DAILY,
@@ -73,6 +115,70 @@ fun TransTab(
                 label = { Text("Bulanan") },
                 modifier = Modifier.weight(1f)
             )
+            if (viewMode == TransViewMode.DAILY) {
+                IconButton(
+                    onClick = {
+                        if (isSearchExpanded) {
+                            searchQuery = ""
+                            isSearchExpanded = false
+                        } else {
+                            isSearchExpanded = true
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = if (isSearchExpanded) Icons.Outlined.Close else Icons.Outlined.Search,
+                        contentDescription = if (isSearchExpanded) "Tutup pencarian" else "Cari transaksi",
+                        tint = if (searchQuery.isNotEmpty() || isSearchExpanded) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = viewMode == TransViewMode.DAILY && isSearchExpanded) {
+            OutlinedTextField(
+                value = searchQuery,
+                onValueChange = { searchQuery = it },
+                placeholder = { Text("Cari catatan, dompet, kategori...") },
+                leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
+                trailingIcon = {
+                    if (searchQuery.isNotEmpty()) {
+                        IconButton(onClick = { searchQuery = "" }) {
+                            Icon(Icons.Outlined.Close, contentDescription = "Hapus teks pencarian")
+                        }
+                    }
+                },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 2.dp)
+                    .focusRequester(searchFocusRequester)
+            )
+        }
+
+        if (viewMode == TransViewMode.DAILY) {
+            LazyRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)
+            ) {
+                val filters = listOf(
+                    "all" to "Semua",
+                    "expense" to "Keluar",
+                    "income" to "Masuk",
+                    "transfer" to "Transfer"
+                )
+                items(filters) { (key, label) ->
+                    FilterChip(
+                        selected = filterKind == key,
+                        onClick = { filterKind = key },
+                        label = { Text(label) }
+                    )
+                }
+            }
         }
 
         val currentOffset = pagerState.currentPage - INITIAL_PAGE
@@ -121,7 +227,7 @@ fun TransTab(
                 val targetYear = cal.get(Calendar.YEAR)
                 val targetMonth = cal.get(Calendar.MONTH)
 
-                val filtered = transactions.filter { tx ->
+                val filtered = searchedTransactions.filter { tx ->
                     val tc = Calendar.getInstance().apply { timeInMillis = tx.transactionDate * 1000L }
                     tc.get(Calendar.YEAR) == targetYear && tc.get(Calendar.MONTH) == targetMonth
                 }.sortedByDescending { it.transactionDate }
@@ -130,8 +236,8 @@ fun TransTab(
                     transactions = filtered,
                     wallets = wallets,
                     categories = categories,
-                    onTxClick = { tx -> selectedTx = tx },
-                    onDeleteTx = onDeleteTx
+                    isFiltering = searchQuery.isNotBlank() || filterKind != "all",
+                    onTxClick = { tx -> selectedTx = tx }
                 )
             } else {
                 cal.add(Calendar.YEAR, offset)
@@ -170,13 +276,14 @@ private fun DailyTransList(
     transactions: List<Transaction>,
     wallets: List<Wallet>,
     categories: List<Category>,
-    onTxClick: (Transaction) -> Unit,
-    onDeleteTx: (Long) -> Unit
+    isFiltering: Boolean,
+    onTxClick: (Transaction) -> Unit
 ) {
     if (transactions.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                "Belum ada transaksi di bulan ini.",
+                if (isFiltering) "Transaksi tidak ditemukan di bulan ini."
+                else "Belum ada transaksi di bulan ini.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -190,7 +297,7 @@ private fun DailyTransList(
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
         grouped.forEach { (dateLabel, itemsInDay) ->
@@ -200,27 +307,27 @@ private fun DailyTransList(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 8.dp, bottom = 2.dp),
+                        .padding(top = 6.dp, bottom = 1.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = dateLabel,
-                        style = MaterialTheme.typography.labelLarge,
+                        style = MaterialTheme.typography.labelMedium,
                         fontWeight = FontWeight.Bold
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (dayIncome > 0L) {
                             Text(
                                 "+${formatRupiah(dayIncome)}",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4CAF50)
                             )
                         }
                         if (dayExpense > 0L) {
                             Text(
                                 "-${formatRupiah(dayExpense)}",
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFEF5350)
                             )
                         }
@@ -256,40 +363,37 @@ private fun DailyTransList(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(14.dp),
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(end = 8.dp)
+                        ) {
                             Text(
                                 tx.note?.takeIf { it.isNotBlank() } ?: tx.kind.replaceFirstChar { it.uppercase() },
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.Medium
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             Text(
                                 subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                "$sign${formatRupiah(tx.amount)}",
-                                style = MaterialTheme.typography.bodyLarge,
-                                fontWeight = FontWeight.SemiBold,
-                                color = color
-                            )
-                            TextButton(
-                                onClick = { onDeleteTx(tx.id) },
-                                contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
-                            ) {
-                                Text(
-                                    "Hapus",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            }
-                        }
+                        Text(
+                            "$sign${formatRupiah(tx.amount)}",
+                            style = MaterialTheme.typography.bodyMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = color,
+                            maxLines = 1
+                        )
                     }
                 }
             }
@@ -342,6 +446,9 @@ private fun TransactionDetailDialog(
                 DetailRow(if (tx.kind == "transfer") "Dari Dompet" else "Dompet", walletName)
                 if (toWalletName != null) {
                     DetailRow("Ke Dompet", toWalletName)
+                    if (tx.kind == "transfer" && tx.adminFee > 0L) {
+                        DetailRow("Biaya Admin", formatRupiah(tx.adminFee))
+                    }
                 } else {
                     DetailRow("Kategori", catName)
                 }
@@ -405,7 +512,7 @@ private fun MonthlySummaryList(transactions: List<Transaction>) {
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         contentPadding = PaddingValues(bottom = 88.dp)
     ) {
         items(summaries, key = { it.first }) { (monthIndex, income, expense) ->
@@ -417,27 +524,27 @@ private fun MonthlySummaryList(transactions: List<Transaction>) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(monthName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
+                    Text(monthName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
                     Column(horizontalAlignment = Alignment.End) {
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
                                 "+${formatRupiah(income)}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4CAF50)
                             )
                             Text(
                                 "-${formatRupiah(expense)}",
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFEF5350)
                             )
                         }
                         Text(
                             formatRupiah(net),
-                            style = MaterialTheme.typography.labelMedium,
+                            style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }

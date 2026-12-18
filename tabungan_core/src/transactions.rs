@@ -6,6 +6,7 @@ pub fn add_transaction(
     conn: &Connection,
     kind: &str,
     amount: i64,
+    admin_fee: i64,
     wallet_id: i64,
     to_wallet_id: Option<i64>,
     category_id: Option<i64>,
@@ -13,13 +14,15 @@ pub fn add_transaction(
     transaction_date: i64,
     created_at: i64,
 ) -> Result<i64> {
+    let fee = if kind == "transfer" { admin_fee.max(0) } else { 0 };
     conn.execute(
         "INSERT INTO transactions (
-            type, amount, wallet_id, to_wallet_id, category_id, note, transaction_date, created_at
-        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            type, amount, admin_fee, wallet_id, to_wallet_id, category_id, note, transaction_date, created_at
+        ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
         params![
             kind,
             amount,
+            fee,
             wallet_id,
             to_wallet_id,
             category_id,
@@ -34,7 +37,7 @@ pub fn add_transaction(
 /// Mengambil daftar transaksi terbaru (bisa dibatasi jumlahnya dengan `limit`)
 pub fn get_transactions(conn: &Connection, limit: i64) -> Result<Vec<Transaction>> {
     let mut stmt = conn.prepare(
-        "SELECT id, type, amount, wallet_id, to_wallet_id, category_id, note, transaction_date, created_at
+        "SELECT id, type, amount, admin_fee, wallet_id, to_wallet_id, category_id, note, transaction_date, created_at
          FROM transactions
          ORDER BY transaction_date DESC, id DESC
          LIMIT ?1",
@@ -45,12 +48,13 @@ pub fn get_transactions(conn: &Connection, limit: i64) -> Result<Vec<Transaction
             id: row.get(0)?,
             kind: row.get(1)?,
             amount: row.get(2)?,
-            wallet_id: row.get(3)?,
-            to_wallet_id: row.get(4)?,
-            category_id: row.get(5)?,
-            note: row.get(6)?,
-            transaction_date: row.get(7)?,
-            created_at: row.get(8)?,
+            admin_fee: row.get(3)?,
+            wallet_id: row.get(4)?,
+            to_wallet_id: row.get(5)?,
+            category_id: row.get(6)?,
+            note: row.get(7)?,
+            transaction_date: row.get(8)?,
+            created_at: row.get(9)?,
         })
     })?;
 
@@ -74,7 +78,7 @@ pub fn get_wallet_balance(conn: &Connection, wallet_id: i64) -> Result<i64> {
             CASE
                 WHEN type = 'income' AND wallet_id = ?1 THEN amount
                 WHEN type = 'expense' AND wallet_id = ?1 THEN -amount
-                WHEN type = 'transfer' AND wallet_id = ?1 THEN -amount
+                WHEN type = 'transfer' AND wallet_id = ?1 THEN -(amount + admin_fee)
                 WHEN type = 'transfer' AND to_wallet_id = ?1 THEN amount
                 ELSE 0
             END
@@ -93,25 +97,29 @@ pub fn update_transaction(
     id: i64,
     kind: &str,
     amount: i64,
+    admin_fee: i64,
     wallet_id: i64,
     to_wallet_id: Option<i64>,
     category_id: Option<i64>,
     note: Option<&str>,
     transaction_date: i64,
 ) -> Result<()> {
+    let fee = if kind == "transfer" { admin_fee.max(0) } else { 0 };
     conn.execute(
         "UPDATE transactions
-         SET kind = ?1,
+         SET type = ?1,
              amount = ?2,
-             wallet_id = ?3,
-             to_wallet_id = ?4,
-             category_id = ?5,
-             note = ?6,
-             transaction_date = ?7
-         WHERE id = ?8",
+             admin_fee = ?3,
+             wallet_id = ?4,
+             to_wallet_id = ?5,
+             category_id = ?6,
+             note = ?7,
+             transaction_date = ?8
+         WHERE id = ?9",
         params![
             kind,
             amount,
+            fee,
             wallet_id,
             to_wallet_id,
             category_id,

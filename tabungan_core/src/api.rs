@@ -37,20 +37,31 @@ impl TabunganApp {
     }
 
     // --- Wallets ---
-    pub fn add_wallet(&self, name: String, initial_balance: i64) -> Result<i64, AppError> {
+    pub fn add_wallet(
+        &self,
+        name: String,
+        wallet_type: String,
+        initial_balance: i64,
+    ) -> Result<i64, AppError> {
         let conn = self.conn.lock().unwrap();
-        Ok(wallets::add_wallet(&conn, &name, initial_balance)?)
+        Ok(wallets::add_wallet(&conn, &name, &wallet_type, initial_balance)?)
+    }
+
+    pub fn update_wallet(
+        &self,
+        id: i64,
+        name: String,
+        wallet_type: String,
+        initial_balance: i64,
+    ) -> Result<(), AppError> {
+        let conn = self.conn.lock().unwrap();
+        wallets::update_wallet(&conn, id, &name, &wallet_type, initial_balance)?;
+        Ok(())
     }
 
     pub fn get_wallets(&self, include_archived: bool) -> Result<Vec<Wallet>, AppError> {
         let conn = self.conn.lock().unwrap();
         Ok(wallets::get_wallets(&conn, include_archived)?)
-    }
-
-    pub fn update_wallet(&self, id: i64, name: String, initial_balance: i64) -> Result<(), AppError> {
-        let conn = self.conn.lock().unwrap();
-        wallets::update_wallet(&conn, id, &name, initial_balance)?;
-        Ok(())
     }
 
     pub fn archive_wallet(&self, id: i64) -> Result<(), AppError> {
@@ -92,6 +103,7 @@ impl TabunganApp {
         &self,
         kind: String,
         amount: i64,
+        admin_fee: i64,
         wallet_id: i64,
         to_wallet_id: Option<i64>,
         category_id: Option<i64>,
@@ -104,6 +116,7 @@ impl TabunganApp {
             &conn,
             &kind,
             amount,
+            admin_fee,
             wallet_id,
             to_wallet_id,
             category_id,
@@ -177,24 +190,27 @@ impl TabunganApp {
         id: i64,
         kind: String,
         amount: i64,
+        admin_fee: i64,
         wallet_id: i64,
         to_wallet_id: Option<i64>,
         category_id: Option<i64>,
         note: Option<String>,
         transaction_date: i64,
-    ) {
+    ) -> Result<(), AppError> {
         let conn = self.conn.lock().unwrap();
-        let _ = crate::transactions::update_transaction(
+        transactions::update_transaction(
             &conn,
             id,
             &kind,
             amount,
+            admin_fee,
             wallet_id,
             to_wallet_id,
             category_id,
             note.as_deref(),
             transaction_date,
-        );
+        )?;
+        Ok(())
     }
 
     pub fn update_bill(
@@ -206,9 +222,9 @@ impl TabunganApp {
         is_recurring: bool,
         default_wallet_id: Option<i64>,
         note: Option<String>,
-    ) {
+    ) -> Result<(), AppError> {
         let conn = self.conn.lock().unwrap();
-        let _ = crate::bills::update_bill(
+        bills::update_bill(
             &conn,
             id,
             &name,
@@ -217,6 +233,25 @@ impl TabunganApp {
             is_recurring,
             default_wallet_id,
             note.as_deref(),
-        );
+        )?;
+        Ok(())
+    }
+
+    pub fn unarchive_wallet(&self, id: i64) -> Result<(), AppError> {
+        let conn = self.conn.lock().unwrap();
+        wallets::unarchive_wallet(&conn, id)?;
+        Ok(())
+    }
+
+    pub fn unarchive_category(&self, id: i64) -> Result<(), AppError> {
+        let conn = self.conn.lock().unwrap();
+        categories::unarchive_category(&conn, id)?;
+        Ok(())
+    }
+
+    pub fn delete_wallet(&self, id: i64) -> Result<(), AppError> {
+        let conn = self.conn.lock().unwrap();
+        wallets::delete_wallet(&conn, id)?;
+        Ok(())
     }
 }
