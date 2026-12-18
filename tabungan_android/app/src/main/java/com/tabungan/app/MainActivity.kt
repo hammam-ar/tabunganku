@@ -1,6 +1,7 @@
 package com.tabungan.app
 
 import android.Manifest
+import android.app.Activity
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
@@ -24,6 +25,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tabungan.app.ui.*
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import kotlinx.coroutines.launch
 import uniffi.tabungan_core.Bill
 import uniffi.tabungan_core.TabunganApp
@@ -132,6 +136,47 @@ fun MainScreen(
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    // Launcher Backup (simpan tabungan.db ke lokasi pilihan user / Google Drive)
+    val backupLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val dbFile = File(context.filesDir, "tabungan.db")
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    dbFile.inputStream().use { input ->
+                        input.copyTo(out)
+                    }
+                } ?: error("Tidak dapat membuka file tujuan")
+            }.onSuccess {
+                showNotice("Backup berhasil disimpan")
+            }.onFailure { err ->
+                showNotice("Backup gagal: ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    // Launcher Restore (timpa tabungan.db dengan file backup lalu muat ulang Activity)
+    val restoreLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val dbFile = File(context.filesDir, "tabungan.db")
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    dbFile.outputStream().use { out ->
+                        input.copyTo(out)
+                    }
+                } ?: error("Tidak dapat membaca file backup")
+            }.onSuccess {
+                showNotice("Restore berhasil, memuat ulang data...")
+                (context as? Activity)?.recreate()
+            }.onFailure { err ->
+                showNotice("Restore gagal: ${err.message ?: "error"}")
+            }
         }
     }
 
@@ -302,7 +347,14 @@ fun MainScreen(
                             refreshKey++
                             showNotice("Kategori berhasil diarsipkan")
                         },
-                        onAddStorageClick = { showAddStorageDialog = true }
+                        onAddStorageClick = { showAddStorageDialog = true },
+                        onBackupClick = {
+                            val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                            backupLauncher.launch("tabungan_backup_$stamp.db")
+                        },
+                        onRestoreClick = {
+                            restoreLauncher.launch(arrayOf("*/*"))
+                        }
                     )
                 }
             }
