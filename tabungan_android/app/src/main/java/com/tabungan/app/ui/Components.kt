@@ -9,8 +9,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -182,204 +184,229 @@ fun AddTransactionDialog(
     }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val amount = amountText.toLongOrNull() ?: 0L
+    val valid = amount > 0L && selectedWallet != null &&
+        (kind != "transfer" || selectedToWallet != null)
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialTx == null) "Catat Transaksi" else "Edit Transaksi") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = kind == "expense",
-                        onClick = { kind = "expense" },
-                        label = { Text("Keluar") }
-                    )
-                    FilterChip(
-                        selected = kind == "income",
-                        onClick = { kind = "income" },
-                        label = { Text("Masuk") }
-                    )
-                    FilterChip(
-                        selected = kind == "transfer",
-                        onClick = { kind = "transfer" },
-                        label = { Text("Transfer") }
-                    )
-                }
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = if (initialTx == null) "Catat Transaksi" else "Edit Transaksi",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
 
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it.filter { c -> c.isDigit() } },
-                    label = { Text("Nominal (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = kind == "expense",
+                    onClick = { kind = "expense" },
+                    label = { Text("Keluar") }
                 )
+                FilterChip(
+                    selected = kind == "income",
+                    onClick = { kind = "income" },
+                    label = { Text("Masuk") }
+                )
+                FilterChip(
+                    selected = kind == "transfer",
+                    onClick = { kind = "transfer" },
+                    label = { Text("Transfer") }
+                )
+            }
 
-                ExposedDropdownMenuBox(
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it.filter { c -> c.isDigit() } },
+                label = { Text("Nominal (Rp)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            ExposedDropdownMenuBox(
+                expanded = walletExpanded,
+                onExpandedChange = { walletExpanded = !walletExpanded }
+            ) {
+                OutlinedTextField(
+                    value = selectedWallet?.name ?: "Pilih Dompet",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text(if (kind == "transfer") "Dari Dompet" else "Dompet") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = walletExpanded)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
+                )
+                ExposedDropdownMenu(
                     expanded = walletExpanded,
-                    onExpandedChange = { walletExpanded = !walletExpanded }
+                    onDismissRequest = { walletExpanded = false }
+                ) {
+                    availableSourceWallets.forEach { w ->
+                        DropdownMenuItem(
+                            text = { Text(w.name) },
+                            onClick = {
+                                selectedWallet = w
+                                if (selectedToWallet?.id == w.id) {
+                                    selectedToWallet = wallets.firstOrNull { it.id != w.id }
+                                }
+                                walletExpanded = false
+                            }
+                        )
+                    }
+                }
+            }
+
+            if (kind == "transfer") {
+                val targetWallets = wallets.filter { it.id != selectedWallet?.id }
+                ExposedDropdownMenuBox(
+                    expanded = toWalletExpanded,
+                    onExpandedChange = { toWalletExpanded = !toWalletExpanded }
                 ) {
                     OutlinedTextField(
-                        value = selectedWallet?.name ?: "Pilih Dompet",
+                        value = selectedToWallet?.name ?: "Pilih Tujuan",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text(if (kind == "transfer") "Dari Dompet" else "Dompet") },
+                        label = { Text("Ke Dompet") },
                         trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = walletExpanded)
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = toWalletExpanded)
                         },
                         modifier = Modifier
                             .fillMaxWidth()
                             .menuAnchor()
                     )
                     ExposedDropdownMenu(
-                        expanded = walletExpanded,
-                        onDismissRequest = { walletExpanded = false }
+                        expanded = toWalletExpanded,
+                        onDismissRequest = { toWalletExpanded = false }
                     ) {
-                        availableSourceWallets.forEach { w ->
+                        targetWallets.forEach { w ->
                             DropdownMenuItem(
                                 text = { Text(w.name) },
                                 onClick = {
-                                    selectedWallet = w
-                                    if (selectedToWallet?.id == w.id) {
-                                        selectedToWallet = wallets.firstOrNull { it.id != w.id }
-                                    }
-                                    walletExpanded = false
+                                    selectedToWallet = w
+                                    toWalletExpanded = false
                                 }
                             )
                         }
                     }
                 }
 
-                if (kind == "transfer") {
-                    val targetWallets = wallets.filter { it.id != selectedWallet?.id }
-                    ExposedDropdownMenuBox(
-                        expanded = toWalletExpanded,
-                        onExpandedChange = { toWalletExpanded = !toWalletExpanded }
-                    ) {
-                        OutlinedTextField(
-                            value = selectedToWallet?.name ?: "Pilih Tujuan",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Ke Dompet") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = toWalletExpanded)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = toWalletExpanded,
-                            onDismissRequest = { toWalletExpanded = false }
-                        ) {
-                            targetWallets.forEach { w ->
-                                DropdownMenuItem(
-                                    text = { Text(w.name) },
-                                    onClick = {
-                                        selectedToWallet = w
-                                        toWalletExpanded = false
-                                    }
-                                )
-                            }
-                        }
-                    }
-
+                OutlinedTextField(
+                    value = adminFeeText,
+                    onValueChange = { adminFeeText = it.filter { c -> c.isDigit() } },
+                    label = { Text("Biaya Admin (opsional, Rp)") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                ExposedDropdownMenuBox(
+                    expanded = categoryExpanded,
+                    onExpandedChange = { categoryExpanded = !categoryExpanded }
+                ) {
                     OutlinedTextField(
-                        value = adminFeeText,
-                        onValueChange = { adminFeeText = it.filter { c -> c.isDigit() } },
-                        label = { Text("Biaya Admin (opsional, Rp)") },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        value = selectedCategory?.name ?: "Tanpa Kategori",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Kategori") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
                     )
-                } else {
-                    ExposedDropdownMenuBox(
+                    ExposedDropdownMenu(
                         expanded = categoryExpanded,
-                        onExpandedChange = { categoryExpanded = !categoryExpanded }
+                        onDismissRequest = { categoryExpanded = false }
                     ) {
-                        OutlinedTextField(
-                            value = selectedCategory?.name ?: "Tanpa Kategori",
-                            onValueChange = {},
-                            readOnly = true,
-                            label = { Text("Kategori") },
-                            trailingIcon = {
-                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded)
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .menuAnchor()
-                        )
-                        ExposedDropdownMenu(
-                            expanded = categoryExpanded,
-                            onDismissRequest = { categoryExpanded = false }
-                        ) {
-                            filteredCategories.forEach { cat ->
-                                DropdownMenuItem(
-                                    text = { Text(cat.name) },
-                                    onClick = {
-                                        selectedCategory = cat
-                                        categoryExpanded = false
-                                    }
-                                )
-                            }
+                        filteredCategories.forEach { cat ->
                             DropdownMenuItem(
-                                text = { Text("Tanpa Kategori") },
+                                text = { Text(cat.name) },
                                 onClick = {
-                                    selectedCategory = null
+                                    selectedCategory = cat
                                     categoryExpanded = false
                                 }
                             )
                         }
+                        DropdownMenuItem(
+                            text = { Text("Tanpa Kategori") },
+                            onClick = {
+                                selectedCategory = null
+                                categoryExpanded = false
+                            }
+                        )
                     }
                 }
-
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Tanggal: ${formatDate(txDateMillis / 1000L)}")
-                }
-
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Catatan (opsional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
             }
-        },
-        confirmButton = {
-            val amount = amountText.toLongOrNull() ?: 0L
-            val valid = amount > 0L && selectedWallet != null &&
-                (kind != "transfer" || selectedToWallet != null)
-            Button(
-                onClick = {
-                    val walletId = selectedWallet?.id ?: return@Button
-                    val fee = if (kind == "transfer") {
-                        adminFeeText.toLongOrNull() ?: 0L
-                    } else {
-                        0L
-                    }
-                    onSave(
-                        kind,
-                        amount,
-                        walletId,
-                        if (kind == "transfer") selectedToWallet?.id else null,
-                        if (kind == "transfer") null else selectedCategory?.id,
-                        note.trim(),
-                        txDateMillis / 1000L,
-                        fee
-                    )
-                },
-                enabled = valid
+
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Text(if (initialTx == null) "Simpan" else "Perbarui")
+                Text("Tanggal: ${formatDate(txDateMillis / 1000L)}")
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("Catatan (opsional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Batal")
+                }
+                Button(
+                    onClick = {
+                        val walletId = selectedWallet?.id ?: return@Button
+                        val fee = if (kind == "transfer") {
+                            adminFeeText.toLongOrNull() ?: 0L
+                        } else {
+                            0L
+                        }
+                        onSave(
+                            kind,
+                            amount,
+                            walletId,
+                            if (kind == "transfer") selectedToWallet?.id else null,
+                            if (kind == "transfer") null else selectedCategory?.id,
+                            note.trim(),
+                            txDateMillis / 1000L,
+                            fee
+                        )
+                    },
+                    enabled = valid,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (initialTx == null) "Simpan" else "Perbarui")
+                }
+            }
         }
-    )
+    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = txDateMillis)
@@ -448,136 +475,161 @@ fun AddBillDialog(
     }
     var showDatePicker by remember { mutableStateOf(false) }
 
-    AlertDialog(
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val amount = amountText.toLongOrNull() ?: 0L
+
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        title = { Text(if (initialBill == null) "Tambah Tagihan" else "Edit Tagihan") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nama Tagihan") },
-                    placeholder = { Text("Misal: Biaya Admin BRI, Listrik") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = amountText,
-                    onValueChange = { amountText = it.filter { c -> c.isDigit() } },
-                    label = { Text("Nominal (Rp)") },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
+        sheetState = sheetState
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Text(
+                text = if (initialBill == null) "Tambah Tagihan" else "Edit Tagihan",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold
+            )
 
-                ExposedDropdownMenuBox(
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                label = { Text("Nama Tagihan") },
+                placeholder = { Text("Misal: Biaya Admin BRI, Listrik") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+            OutlinedTextField(
+                value = amountText,
+                onValueChange = { amountText = it.filter { c -> c.isDigit() } },
+                label = { Text("Nominal (Rp)") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            ExposedDropdownMenuBox(
+                expanded = walletExpanded,
+                onExpandedChange = { walletExpanded = !walletExpanded }
+            ) {
+                OutlinedTextField(
+                    value = selectedWallet?.name ?: "Pilih Dompet",
+                    onValueChange = {},
+                    readOnly = true,
+                    label = { Text("Dompet Pembayaran") },
+                    trailingIcon = {
+                        ExposedDropdownMenuDefaults.TrailingIcon(expanded = walletExpanded)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .menuAnchor()
+                )
+                ExposedDropdownMenu(
                     expanded = walletExpanded,
-                    onExpandedChange = { walletExpanded = !walletExpanded }
+                    onDismissRequest = { walletExpanded = false }
                 ) {
-                    OutlinedTextField(
-                        value = selectedWallet?.name ?: "Pilih Dompet",
-                        onValueChange = {},
-                        readOnly = true,
-                        label = { Text("Dompet Pembayaran") },
-                        trailingIcon = {
-                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = walletExpanded)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .menuAnchor()
-                    )
-                    ExposedDropdownMenu(
-                        expanded = walletExpanded,
-                        onDismissRequest = { walletExpanded = false }
-                    ) {
-                        payableWallets.forEach { w ->
-                            DropdownMenuItem(
-                                text = { Text(w.name) },
-                                onClick = {
-                                    selectedWallet = w
-                                    walletExpanded = false
-                                }
-                            )
-                        }
-                    }
-                }
-
-                OutlinedButton(
-                    onClick = { showDatePicker = true },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Jatuh Tempo: ${formatDate(dueDateMillis / 1000L)}")
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Berulang bulanan", style = MaterialTheme.typography.bodyMedium)
-                    Switch(
-                        checked = isRecurring,
-                        onCheckedChange = { isRecurring = it }
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("Otomatis potong saldo", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "Langsung terpotong saat jatuh tempo",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                    payableWallets.forEach { w ->
+                        DropdownMenuItem(
+                            text = { Text(w.name) },
+                            onClick = {
+                                selectedWallet = w
+                                walletExpanded = false
+                            }
                         )
                     }
-                    Switch(
-                        checked = autoDeduct,
-                        onCheckedChange = { autoDeduct = it }
-                    )
                 }
+            }
 
-                OutlinedTextField(
-                    value = note,
-                    onValueChange = { note = it },
-                    label = { Text("Catatan (opsional)") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
+            OutlinedButton(
+                onClick = { showDatePicker = true },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Jatuh Tempo: ${formatDate(dueDateMillis / 1000L)}")
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("Berulang bulanan", style = MaterialTheme.typography.bodyMedium)
+                Switch(
+                    checked = isRecurring,
+                    onCheckedChange = { isRecurring = it }
                 )
             }
-        },
-        confirmButton = {
-            val amount = amountText.toLongOrNull() ?: 0L
-            Button(
-                onClick = {
-                    val cleanNote = note.trim()
-                    val finalNote = if (autoDeduct) {
-                        if (cleanNote.isEmpty()) AUTO_DEBIT_TAG else "$cleanNote $AUTO_DEBIT_TAG"
-                    } else {
-                        cleanNote
-                    }
-                    onSave(
-                        name.trim(),
-                        amount,
-                        dueDateMillis / 1000L,
-                        isRecurring,
-                        autoDeduct,
-                        selectedWallet?.id,
-                        finalNote
-                    )
-                },
-                enabled = name.trim().isNotEmpty() && amount > 0L
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (initialBill == null) "Simpan" else "Perbarui")
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Otomatis potong saldo", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        "Langsung terpotong saat jatuh tempo",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = autoDeduct,
+                    onCheckedChange = { autoDeduct = it }
+                )
             }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+
+            OutlinedTextField(
+                value = note,
+                onValueChange = { note = it },
+                label = { Text("Catatan (opsional)") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Spacer(modifier = Modifier.height(4.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onDismiss,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text("Batal")
+                }
+                Button(
+                    onClick = {
+                        val cleanNote = note.trim()
+                        val finalNote = if (autoDeduct) {
+                            if (cleanNote.isEmpty()) AUTO_DEBIT_TAG else "$cleanNote $AUTO_DEBIT_TAG"
+                        } else {
+                            cleanNote
+                        }
+                        onSave(
+                            name.trim(),
+                            amount,
+                            dueDateMillis / 1000L,
+                            isRecurring,
+                            autoDeduct,
+                            selectedWallet?.id,
+                            finalNote
+                        )
+                    },
+                    enabled = name.trim().isNotEmpty() && amount > 0L,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(if (initialBill == null) "Simpan" else "Perbarui")
+                }
+            }
         }
-    )
+    }
 
     if (showDatePicker) {
         val datePickerState = rememberDatePickerState(initialSelectedDateMillis = dueDateMillis)

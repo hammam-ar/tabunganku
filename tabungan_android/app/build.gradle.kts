@@ -42,4 +42,5 @@ dependencies {
 
     // Ikon vektor Material (gantiin emoji!)
     implementation("androidx.compose.material:material-icons-extended")
+    implementation("androidx.work:work-runtime-ktx:2.9.1")
 }

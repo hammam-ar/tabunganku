@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -21,6 +22,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.tabungan.app.ui.*
 import java.io.File
 import java.text.SimpleDateFormat
@@ -31,13 +35,6 @@ import uniffi.tabungan_core.Bill
 import uniffi.tabungan_core.TabunganApp
 import uniffi.tabungan_core.Transaction
 import uniffi.tabungan_core.Wallet
-
-data class AppNotice(
-    val id: Int,
-    val title: String,
-    val message: String,
-    val isWarning: Boolean = false
-)
 
 data class ConfirmAction(
     val title: String,
@@ -52,6 +49,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
 
         NotificationHelper.createChannel(this)
+        BillCheckWorker.schedulePeriodic(this)
 
         val dbPath = File(filesDir, "tabungan.db").absolutePath
         val core = TabunganApp(dbPath)
@@ -68,6 +66,21 @@ class MainActivity : ComponentActivity() {
         }
 
         val prefs = getSharedPreferences("tabungan_prefs", Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("dummy_notices_seeded", false) && NoticeStore.load(this).isEmpty()) {
+            val now = System.currentTimeMillis()
+            val dummies = listOf(
+                AppNotice("dummy_1", "Autodebit Berhasil", "Spotify Family (Rp86.000) sudah otomatis dibayar.", isWarning = false, createdAt = now - 6 * 60_000L),
+                AppNotice("dummy_2", "Tagihan Jatuh Tempo", "Saatnya bayar Listrik PLN sebesar Rp250.000.", isWarning = true, createdAt = now - 5 * 60_000L),
+                AppNotice("dummy_3", "Saldo Tidak Cukup", "Saldo GoPay kurang untuk autodebit Paket Data (Rp75.000).", isWarning = true, createdAt = now - 4 * 60_000L),
+                AppNotice("dummy_4", "Autodebit Berhasil", "Biaya Admin BRI (Rp6.500) sudah otomatis dibayar.", isWarning = false, createdAt = now - 3 * 60_000L),
+                AppNotice("dummy_5", "Tagihan Jatuh Tempo", "Saatnya bayar WiFi IndiHome sebesar Rp350.000.", isWarning = true, createdAt = now - 2 * 60_000L),
+                AppNotice("dummy_6", "Autodebit Berhasil", "iCloud 50GB (Rp15.000) sudah otomatis dibayar.", isWarning = false, createdAt = now - 1 * 60_000L),
+                AppNotice("dummy_7", "Tagihan Jatuh Tempo", "Saatnya bayar Cicilan Motor sebesar Rp850.000.", isWarning = true, createdAt = now)
+            )
+            dummies.forEach { NoticeStore.addOrUpdate(this, it) }
+            prefs.edit().putBoolean("dummy_notices_seeded", true).apply()
+        }
+
         val savedThemeName = prefs.getString("theme_mode", ThemeMode.SYSTEM.name)
         val initialTheme = runCatching { ThemeMode.valueOf(savedThemeName ?: ThemeMode.SYSTEM.name) }
             .getOrDefault(ThemeMode.SYSTEM)
@@ -104,6 +117,7 @@ fun MainScreen(
     onThemeModeChange: (ThemeMode) -> Unit
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var refreshKey by remember { mutableIntStateOf(0) }
 
@@ -136,13 +150,13 @@ fun MainScreen(
     var billToEdit by remember { mutableStateOf<Bill?>(null) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showAddStorageDialog by remember { mutableStateOf(false) }
-    var showNotificationsDialog by remember { mutableStateOf(false) }
+    var showNotificationsMenu by remember { mutableStateOf(false) }
     var billToPay by remember { mutableStateOf<Bill?>(null) }
     var pendingConfirm by remember { mutableStateOf<ConfirmAction?>(null) }
     var selectedAssetWallet by remember { mutableStateOf<Wallet?>(null) }
 
-    var appNotices by remember { mutableStateOf<List<AppNotice>>(emptyList()) }
-    var unreadCount by remember { mutableIntStateOf(0) }
+    var appNotices by remember { mutableStateOf(NoticeStore.load(context)) }
+    var unreadCount by remember { mutableIntStateOf(NoticeStore.getUnreadCount(context)) }
 
     val snackbarHostState = remember { SnackbarHostState() }
     val coroutineScope = rememberCoroutineScope()
@@ -156,6 +170,88 @@ fun MainScreen(
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    fun checkDueBills() {
+        val now = System.currentTimeMillis() / 1000L
+        val dayFmt = SimpleDateFormat("yyyyMMdd", Locale.getDefault())
+        val todayKey = dayFmt.format(Date(now * 1000L))
+
+        val currentWallets = core.getWallets(false)
+        val currentPending = core.getBills("pending")
+        var paidAny = false
+        var addedAnyNotice = false
+        var latestMessage: String? = null
+
+        currentPending.forEach { bill ->
+            val billDayKey = dayFmt.format(Date(bill.dueDate * 1000L))
+            if (billDayKey <= todayKey) {
+                val isAuto = bill.note?.contains(AUTO_DEBIT_TAG) == true
+                if (isAuto) {
+                    val targetWalletId = bill.defaultWalletId ?: currentWallets.firstOrNull()?.id
+                    if (targetWalletId != null) {
+                        val saldo = core.getWalletBalance(targetWalletId)
+                        if (saldo >= bill.amount) {
+                            val nextDue = if (bill.isRecurring) bill.dueDate + (30L * 86400L) else null
+                            core.payBill(bill.id, targetWalletId, now, nextDue)
+                            paidAny = true
+                            val title = "Autodebit Berhasil"
+                            val msg = "${bill.name} (${formatRupiah(bill.amount)}) sudah otomatis dibayar."
+                            NoticeStore.addOrUpdate(
+                                context,
+                                AppNotice(
+                                    id = "bill_paid_${bill.id}_$todayKey",
+                                    title = title,
+                                    message = msg,
+                                    isWarning = false
+                                )
+                            )
+                            addedAnyNotice = true
+                            if (latestMessage == null) latestMessage = msg
+                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
+                        } else {
+                            val wName = currentWallets.find { it.id == targetWalletId }?.name ?: "dompet"
+                            val title = "Saldo Tidak Cukup"
+                            val msg = "Saldo $wName kurang untuk autodebit ${bill.name} (${formatRupiah(bill.amount)})."
+                            NoticeStore.addOrUpdate(
+                                context,
+                                AppNotice(
+                                    id = "bill_fail_${bill.id}_$todayKey",
+                                    title = title,
+                                    message = msg,
+                                    isWarning = true
+                                )
+                            )
+                            addedAnyNotice = true
+                            if (latestMessage == null) latestMessage = msg
+                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
+                        }
+                    }
+                } else {
+                    val title = "Tagihan Jatuh Tempo"
+                    val msg = "Saatnya bayar ${bill.name} sebesar ${formatRupiah(bill.amount)}."
+                    NoticeStore.addOrUpdate(
+                        context,
+                        AppNotice(
+                            id = "bill_due_${bill.id}_$todayKey",
+                            title = title,
+                            message = msg,
+                            isWarning = true
+                        )
+                    )
+                    addedAnyNotice = true
+                    if (latestMessage == null) latestMessage = msg
+                    NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
+                }
+            }
+        }
+
+        if (paidAny) refreshKey++
+        appNotices = NoticeStore.load(context)
+        unreadCount = NoticeStore.getUnreadCount(context)
+        if (addedAnyNotice && latestMessage != null) {
+            showNotice(latestMessage!!)
         }
     }
 
@@ -198,51 +294,17 @@ fun MainScreen(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
+        checkDueBills()
+    }
 
-        val now = System.currentTimeMillis() / 1000L
-        val currentWallets = core.getWallets(false)
-        val currentPending = core.getBills("pending")
-        val collectedNotices = mutableListOf<AppNotice>()
-        var paidAny = false
-
-        currentPending.forEach { bill ->
-            if (bill.dueDate <= now) {
-                val isAuto = bill.note?.contains(AUTO_DEBIT_TAG) == true
-                if (isAuto) {
-                    val targetWalletId = bill.defaultWalletId ?: currentWallets.firstOrNull()?.id
-                    if (targetWalletId != null) {
-                        val saldo = core.getWalletBalance(targetWalletId)
-                        if (saldo >= bill.amount) {
-                            val nextDue = if (bill.isRecurring) bill.dueDate + (30L * 86400L) else null
-                            core.payBill(bill.id, targetWalletId, now, nextDue)
-                            paidAny = true
-                            val title = "Autodebit Berhasil"
-                            val msg = "${bill.name} (${formatRupiah(bill.amount)}) sudah otomatis dibayar."
-                            collectedNotices.add(AppNotice(bill.id.toInt(), title, msg, isWarning = false))
-                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
-                        } else {
-                            val wName = currentWallets.find { it.id == targetWalletId }?.name ?: "dompet"
-                            val title = "Saldo Tidak Cukup"
-                            val msg = "Saldo $wName kurang untuk autodebit ${bill.name} (${formatRupiah(bill.amount)})."
-                            collectedNotices.add(AppNotice(bill.id.toInt(), title, msg, isWarning = true))
-                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
-                        }
-                    }
-                } else {
-                    val title = "Tagihan Jatuh Tempo"
-                    val msg = "Saatnya bayar ${bill.name} sebesar ${formatRupiah(bill.amount)}."
-                    collectedNotices.add(AppNotice(bill.id.toInt(), title, msg, isWarning = true))
-                    NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
-                }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                checkDueBills()
             }
         }
-
-        if (paidAny) refreshKey++
-        if (collectedNotices.isNotEmpty()) {
-            appNotices = collectedNotices
-            unreadCount = collectedNotices.size
-            showNotice(collectedNotices.first().message)
-        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     val tabTitles = listOf("Transaction", "Statistic", "Bills", "Asset", "Other")
@@ -264,23 +326,132 @@ fun MainScreen(
                     TopAppBar(
                         title = { Text(tabTitles[selectedTab], fontWeight = FontWeight.Bold) },
                         actions = {
-                            IconButton(
-                                onClick = {
-                                    showNotificationsDialog = true
-                                    unreadCount = 0
-                                }
-                            ) {
-                                BadgedBox(
-                                    badge = {
-                                        if (unreadCount > 0) {
-                                            Badge { Text(unreadCount.toString()) }
-                                        }
+                            Box {
+                                IconButton(
+                                    onClick = {
+                                        showNotificationsMenu = true
+                                        NoticeStore.clearUnread(context)
+                                        unreadCount = 0
                                     }
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Outlined.Notifications,
-                                        contentDescription = "Notifikasi"
-                                    )
+                                    BadgedBox(
+                                        badge = {
+                                            if (unreadCount > 0) {
+                                                Badge { Text(unreadCount.toString()) }
+                                            }
+                                        }
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Notifications,
+                                            contentDescription = "Notifikasi"
+                                        )
+                                    }
+                                }
+
+                                DropdownMenu(
+                                    expanded = showNotificationsMenu,
+                                    onDismissRequest = { showNotificationsMenu = false },
+                                    modifier = Modifier.width(310.dp)
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Notifikasi (${appNotices.size})",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                        TextButton(
+                                            onClick = {
+                                                NoticeStore.clearAll(context)
+                                                appNotices = emptyList()
+                                                unreadCount = 0
+                                            },
+                                            enabled = appNotices.isNotEmpty(),
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = "Hapus semua",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (appNotices.isNotEmpty()) {
+                                                    MaterialTheme.colorScheme.error
+                                                } else {
+                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                                }
+                                            )
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                    if (appNotices.isEmpty()) {
+                                        Text(
+                                            text = "Belum ada notifikasi tagihan saat ini.",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                                        )
+                                    } else {
+                                        val visibleNotices = appNotices.take(5)
+                                        visibleNotices.forEachIndexed { index, notice ->
+                                            Row(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                                                verticalAlignment = Alignment.Top
+                                            ) {
+                                                Column(modifier = Modifier.weight(1f)) {
+                                                    Text(
+                                                        text = notice.title,
+                                                        style = MaterialTheme.typography.labelMedium,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (notice.isWarning) {
+                                                            MaterialTheme.colorScheme.error
+                                                        } else {
+                                                            Color(0xFF4CAF50)
+                                                        }
+                                                    )
+                                                    Spacer(modifier = Modifier.height(2.dp))
+                                                    Text(
+                                                        text = notice.message,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                                IconButton(
+                                                    onClick = {
+                                                        appNotices = NoticeStore.remove(context, notice.id)
+                                                    },
+                                                    modifier = Modifier.size(32.dp)
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.Close,
+                                                        contentDescription = "Hapus notifikasi",
+                                                        modifier = Modifier.size(16.dp),
+                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                            if (index < visibleNotices.lastIndex) {
+                                                HorizontalDivider(
+                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                                )
+                                            }
+                                        }
+                                        if (appNotices.size > 5) {
+                                            HorizontalDivider(
+                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                                            )
+                                            Text(
+                                                text = "Menampilkan 5 dari ${appNotices.size} notifikasi terbaru",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }
@@ -478,7 +649,7 @@ fun MainScreen(
         )
     }
 
-    // Pop-up Konfirmasi Universal
+    // Pop-up Konfirmasi Khusus Aksi Destruktif (Hapus / Arsip / Pulihkan)
     pendingConfirm?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingConfirm = null },
@@ -507,61 +678,14 @@ fun MainScreen(
         )
     }
 
-    // Dialog daftar notifikasi
-    if (showNotificationsDialog) {
-        AlertDialog(
-            onDismissRequest = { showNotificationsDialog = false },
-            title = { Text("Notifikasi") },
-            text = {
-                if (appNotices.isEmpty()) {
-                    Text(
-                        "Belum ada notifikasi tagihan saat ini.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        appNotices.forEach { notice ->
-                            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(12.dp)) {
-                                    Text(
-                                        text = notice.title,
-                                        style = MaterialTheme.typography.labelLarge,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (notice.isWarning) {
-                                            MaterialTheme.colorScheme.error
-                                        } else {
-                                            Color(0xFF4CAF50)
-                                        }
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(text = notice.message, style = MaterialTheme.typography.bodySmall)
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showNotificationsDialog = false }) { Text("Tutup") }
-            }
-        )
-    }
-
     if (showAddWalletDialog) {
         AddWalletDialog(
             onDismiss = { showAddWalletDialog = false },
             onSave = { name, initial ->
-                pendingConfirm = ConfirmAction(
-                    title = "Simpan Akun?",
-                    message = "Tambahkan akun $name dengan saldo awal ${formatRupiah(initial)}?",
-                    confirmLabel = "Simpan"
-                ) {
-                    core.addWallet(name, "Bank", initial)
-                    refreshKey++
-                    showNotice("Akun $name berhasil ditambahkan")
-                    showAddWalletDialog = false
-                }
+                core.addWallet(name, "Bank", initial)
+                refreshKey++
+                showNotice("Akun $name berhasil ditambahkan")
+                showAddWalletDialog = false
             }
         )
     }
@@ -571,16 +695,10 @@ fun MainScreen(
             wallet = editingWallet,
             onDismiss = { walletToEdit = null },
             onSave = { name, type, initial ->
-                pendingConfirm = ConfirmAction(
-                    title = "Simpan Perubahan?",
-                    message = "Perbarui $name ($type) dengan saldo awal ${formatRupiah(initial)}?",
-                    confirmLabel = "Simpan"
-                ) {
-                    core.updateWallet(editingWallet.id, name, type, initial)
-                    refreshKey++
-                    showNotice("Penyimpanan $name berhasil diperbarui")
-                    walletToEdit = null
-                }
+                core.updateWallet(editingWallet.id, name, type, initial)
+                refreshKey++
+                showNotice("Penyimpanan $name berhasil diperbarui")
+                walletToEdit = null
             }
         )
     }
@@ -596,46 +714,39 @@ fun MainScreen(
                 txToEdit = null
             },
             onSave = { kind, amount, walletId, toWalletId, categoryId, note, txDate, adminFee ->
-                val feeInfo = if (kind == "transfer" && adminFee > 0L) " (+ admin ${formatRupiah(adminFee)})" else ""
-                pendingConfirm = ConfirmAction(
-                    title = if (editingTx == null) "Simpan Transaksi?" else "Simpan Perubahan?",
-                    message = "Nominal ${formatRupiah(amount)}$feeInfo pada ${formatDate(txDate)}.",
-                    confirmLabel = "Simpan"
-                ) {
-                    if (editingTx != null) {
-                        core.updateTransaction(
-                            id = editingTx.id,
-                            kind = kind,
-                            amount = amount,
-                            adminFee = adminFee,
-                            walletId = walletId,
-                            toWalletId = toWalletId,
-                            categoryId = categoryId,
-                            note = note.ifBlank { null },
-                            transactionDate = txDate
-                        )
-                    } else {
-                        val now = System.currentTimeMillis() / 1000L
-                        core.addTransaction(
-                            kind = kind,
-                            amount = amount,
-                            adminFee = adminFee,
-                            walletId = walletId,
-                            toWalletId = toWalletId,
-                            categoryId = categoryId,
-                            note = note.ifBlank { null },
-                            transactionDate = txDate,
-                            createdAt = now
-                        )
-                    }
-                    refreshKey++
-                    showNotice(
-                        if (editingTx == null) "Transaksi berhasil ditambahkan"
-                        else "Transaksi berhasil diperbarui"
+                if (editingTx != null) {
+                    core.updateTransaction(
+                        id = editingTx.id,
+                        kind = kind,
+                        amount = amount,
+                        adminFee = adminFee,
+                        walletId = walletId,
+                        toWalletId = toWalletId,
+                        categoryId = categoryId,
+                        note = note.ifBlank { null },
+                        transactionDate = txDate
                     )
-                    showAddTxDialog = false
-                    txToEdit = null
+                } else {
+                    val now = System.currentTimeMillis() / 1000L
+                    core.addTransaction(
+                        kind = kind,
+                        amount = amount,
+                        adminFee = adminFee,
+                        walletId = walletId,
+                        toWalletId = toWalletId,
+                        categoryId = categoryId,
+                        note = note.ifBlank { null },
+                        transactionDate = txDate,
+                        createdAt = now
+                    )
                 }
+                refreshKey++
+                showNotice(
+                    if (editingTx == null) "Transaksi berhasil ditambahkan"
+                    else "Transaksi berhasil diperbarui"
+                )
+                showAddTxDialog = false
+                txToEdit = null
             }
         )
     }
@@ -650,41 +761,35 @@ fun MainScreen(
                 billToEdit = null
             },
             onSave = { name, amount, dueDate, isRecurring, autoDeduct, defaultWalletId, note ->
-                pendingConfirm = ConfirmAction(
-                    title = if (editingBill == null) "Simpan Tagihan?" else "Simpan Perubahan?",
-                    message = "Tagihan $name sebesar ${formatRupiah(amount)}.",
-                    confirmLabel = "Simpan"
-                ) {
-                    if (editingBill != null) {
-                        core.updateBill(
-                            id = editingBill.id,
-                            name = name,
-                            amount = amount,
-                            dueDate = dueDate,
-                            isRecurring = isRecurring,
-                            defaultWalletId = defaultWalletId,
-                            note = note.ifBlank { null }
-                        )
-                    } else {
-                        core.addBill(
-                            name,
-                            amount,
-                            dueDate,
-                            isRecurring,
-                            null,
-                            defaultWalletId,
-                            note.ifBlank { null }
-                        )
-                    }
-                    refreshKey++
-                    val suffix = if (autoDeduct) " (autodebit)" else ""
-                    showNotice(
-                        if (editingBill == null) "Tagihan $name$suffix berhasil ditambahkan"
-                        else "Tagihan $name berhasil diperbarui"
+                if (editingBill != null) {
+                    core.updateBill(
+                        id = editingBill.id,
+                        name = name,
+                        amount = amount,
+                        dueDate = dueDate,
+                        isRecurring = isRecurring,
+                        defaultWalletId = defaultWalletId,
+                        note = note.ifBlank { null }
                     )
-                    showAddBillDialog = false
-                    billToEdit = null
+                } else {
+                    core.addBill(
+                        name,
+                        amount,
+                        dueDate,
+                        isRecurring,
+                        null,
+                        defaultWalletId,
+                        note.ifBlank { null }
+                    )
                 }
+                refreshKey++
+                val suffix = if (autoDeduct) " (autodebit)" else ""
+                showNotice(
+                    if (editingBill == null) "Tagihan $name$suffix berhasil ditambahkan"
+                    else "Tagihan $name berhasil diperbarui"
+                )
+                showAddBillDialog = false
+                billToEdit = null
             }
         )
     }
@@ -693,20 +798,14 @@ fun MainScreen(
         AddStorageDialog(
             onDismiss = { showAddStorageDialog = false },
             onConfirm = { type, name ->
-                pendingConfirm = ConfirmAction(
-                    title = "Simpan Penyimpanan?",
-                    message = "Tambahkan $name ($type)?",
-                    confirmLabel = "Simpan"
-                ) {
-                    if (wallets.none { it.name.equals(name, ignoreCase = true) }) {
-                        core.addWallet(name, type, 0L)
-                        refreshKey++
-                        showNotice("$name ($type) berhasil ditambahkan")
-                    } else {
-                        showNotice("Akun $name sudah ada")
-                    }
-                    showAddStorageDialog = false
+                if (wallets.none { it.name.equals(name, ignoreCase = true) }) {
+                    core.addWallet(name, type, 0L)
+                    refreshKey++
+                    showNotice("$name ($type) berhasil ditambahkan")
+                } else {
+                    showNotice("Akun $name sudah ada")
                 }
+                showAddStorageDialog = false
             }
         )
     }
@@ -740,16 +839,10 @@ fun MainScreen(
         AddCategoryDialog(
             onDismiss = { showAddCategoryDialog = false },
             onSave = { name, kind ->
-                pendingConfirm = ConfirmAction(
-                    title = "Simpan Kategori?",
-                    message = "Tambahkan kategori $name?",
-                    confirmLabel = "Simpan"
-                ) {
-                    core.addCategory(name, kind)
-                    refreshKey++
-                    showNotice("Kategori $name berhasil ditambahkan")
-                    showAddCategoryDialog = false
-                }
+                core.addCategory(name, kind)
+                refreshKey++
+                showNotice("Kategori $name berhasil ditambahkan")
+                showAddCategoryDialog = false
             }
         )
     }

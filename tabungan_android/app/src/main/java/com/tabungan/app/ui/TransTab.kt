@@ -4,12 +4,13 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.FilterList
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,6 +48,7 @@ fun TransTab(
     var searchQuery by remember { mutableStateOf("") }
     var isSearchExpanded by remember { mutableStateOf(false) }
     var filterKind by remember { mutableStateOf("all") } // all, expense, income, transfer
+    var showFilterMenu by remember { mutableStateOf(false) }
 
     val searchFocusRequester = remember { FocusRequester() }
     val pagerState = rememberPagerState(initialPage = INITIAL_PAGE) { INITIAL_PAGE * 2 }
@@ -69,6 +71,7 @@ fun TransTab(
         pagerState.scrollToPage(INITIAL_PAGE)
         if (viewMode == TransViewMode.MONTHLY) {
             isSearchExpanded = false
+            showFilterMenu = false
         }
     }
 
@@ -95,6 +98,15 @@ fun TransTab(
         }
     }
 
+    val filterOptions = remember {
+        listOf(
+            "all" to "Semua",
+            "expense" to "Keluar",
+            "income" to "Masuk",
+            "transfer" to "Transfer"
+        )
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         Row(
             modifier = Modifier
@@ -116,6 +128,44 @@ fun TransTab(
                 modifier = Modifier.weight(1f)
             )
             if (viewMode == TransViewMode.DAILY) {
+                Box {
+                    IconButton(onClick = { showFilterMenu = true }) {
+                        Icon(
+                            imageVector = Icons.Outlined.FilterList,
+                            contentDescription = "Filter transaksi",
+                            tint = if (filterKind != "all") {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant
+                            }
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showFilterMenu,
+                        onDismissRequest = { showFilterMenu = false }
+                    ) {
+                        filterOptions.forEach { (key, label) ->
+                            DropdownMenuItem(
+                                text = { Text(label) },
+                                trailingIcon = if (filterKind == key) {
+                                    {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Check,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(18.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                } else null,
+                                onClick = {
+                                    filterKind = key
+                                    showFilterMenu = false
+                                }
+                            )
+                        }
+                    }
+                }
+
                 IconButton(
                     onClick = {
                         if (isSearchExpanded) {
@@ -158,27 +208,6 @@ fun TransTab(
                     .padding(horizontal = 16.dp, vertical = 2.dp)
                     .focusRequester(searchFocusRequester)
             )
-        }
-
-        if (viewMode == TransViewMode.DAILY) {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp)
-            ) {
-                val filters = listOf(
-                    "all" to "Semua",
-                    "expense" to "Keluar",
-                    "income" to "Masuk",
-                    "transfer" to "Transfer"
-                )
-                items(filters) { (key, label) ->
-                    FilterChip(
-                        selected = filterKind == key,
-                        onClick = { filterKind = key },
-                        label = { Text(label) }
-                    )
-                }
-            }
         }
 
         val currentOffset = pagerState.currentPage - INITIAL_PAGE
