@@ -89,12 +89,13 @@ fun MainScreen(core: TabunganApp) {
         },
 
         floatingActionButton = {
-            if (selectedTab == 0 || selectedTab == 2) {
+            if (selectedTab == 0 || selectedTab == 2 || selectedTab == 3) {
                 FloatingActionButton(
                     onClick = {
                         when (selectedTab) {
                             0 -> if (wallets.isNotEmpty()) showAddTxDialog = true
                             2 -> showAddBillDialog = true
+                            3 -> showAddWalletDialog = true
                         }
                     }
                 ) {
@@ -102,6 +103,7 @@ fun MainScreen(core: TabunganApp) {
                 }
             }
         }
+
 
     ) { padding ->
         Box(modifier = Modifier.fillMaxSize().padding(padding)) {
@@ -121,9 +123,12 @@ fun MainScreen(core: TabunganApp) {
                     onPayClick = { bill -> billToPay = bill },
                     onDeleteClick = { id -> core.deleteBill(id); refreshKey++ }
                 )
-                3 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Asset (segera hadir)", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    3 -> AssetTab(
+                    wallets = wallets,
+                    balances = balances,
+                    totalBalance = totalBalance,
+                    onArchiveWallet = { id -> core.archiveWallet(id); refreshKey++ }
+                )
                 4 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     Text("Other (segera hadir)", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
