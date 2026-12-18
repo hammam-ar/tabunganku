@@ -114,9 +114,10 @@ fun MainScreen(core: TabunganApp) {
                     categories = allCategories,
                     onDeleteTx = { id -> core.deleteTransaction(id); refreshKey++ }
                 )
-                1 -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Statistic (segera hadir)", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
+                    1 -> StatsTab(
+                    transactions = transactions,
+                    categories = allCategories
+                )
                 2 -> BillsTab(
                     pendingBills = pendingBills,
                     paidBills = paidBills,
