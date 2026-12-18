@@ -11,8 +11,6 @@ import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.*
@@ -31,6 +29,7 @@ import java.util.Locale
 import kotlinx.coroutines.launch
 import uniffi.tabungan_core.Bill
 import uniffi.tabungan_core.TabunganApp
+import uniffi.tabungan_core.Transaction
 
 data class AppNotice(
     val id: Int,
@@ -115,7 +114,9 @@ fun MainScreen(
 
     var showAddWalletDialog by remember { mutableStateOf(false) }
     var showAddTxDialog by remember { mutableStateOf(false) }
+    var txToEdit by remember { mutableStateOf<Transaction?>(null) }
     var showAddBillDialog by remember { mutableStateOf(false) }
+    var billToEdit by remember { mutableStateOf<Bill?>(null) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showAddStorageDialog by remember { mutableStateOf(false) }
     var showNotificationsDialog by remember { mutableStateOf(false) }
@@ -139,7 +140,6 @@ fun MainScreen(
         }
     }
 
-    // Launcher Backup (simpan tabungan.db ke lokasi pilihan user / Google Drive)
     val backupLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
     ) { uri ->
@@ -159,7 +159,6 @@ fun MainScreen(
         }
     }
 
-    // Launcher Restore (timpa tabungan.db dengan file backup lalu muat ulang Activity)
     val restoreLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
@@ -180,7 +179,6 @@ fun MainScreen(
         }
     }
 
-    // Minta izin notifikasi (Android 13+) & cek tagihan jatuh tempo
     LaunchedEffect(Unit) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             notifPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -249,9 +247,7 @@ fun MainScreen(
                             BadgedBox(
                                 badge = {
                                     if (unreadCount > 0) {
-                                        Badge {
-                                            Text(unreadCount.toString())
-                                        }
+                                        Badge { Text(unreadCount.toString()) }
                                     }
                                 }
                             ) {
@@ -297,6 +293,7 @@ fun MainScreen(
                         transactions = transactions,
                         wallets = wallets,
                         categories = allCategories,
+                        onEditTx = { tx -> txToEdit = tx },
                         onDeleteTx = { id ->
                             core.deleteTransaction(id)
                             refreshKey++
@@ -310,7 +307,9 @@ fun MainScreen(
                     2 -> BillsTab(
                         pendingBills = pendingBills,
                         paidBills = paidBills,
+                        wallets = wallets,
                         onPayClick = { bill -> billToPay = bill },
+                        onEditClick = { bill -> billToEdit = bill },
                         onDeleteClick = { id ->
                             core.deleteBill(id)
                             refreshKey++
@@ -360,7 +359,6 @@ fun MainScreen(
             }
         }
 
-        // Notifikasi singkat di ATAS layar
         SnackbarHost(
             hostState = snackbarHostState,
             modifier = Modifier
@@ -370,7 +368,7 @@ fun MainScreen(
         )
     }
 
-    // Dialog daftar notifikasi di dalam aplikasi
+    // Dialog daftar notifikasi
     if (showNotificationsDialog) {
         AlertDialog(
             onDismissRequest = { showNotificationsDialog = false },
@@ -416,7 +414,6 @@ fun MainScreen(
         )
     }
 
-    // Dialogs
     if (showAddWalletDialog) {
         AddWalletDialog(
             onDismiss = { showAddWalletDialog = false },
@@ -429,48 +426,91 @@ fun MainScreen(
         )
     }
 
-    if (showAddTxDialog && wallets.isNotEmpty()) {
+    if ((showAddTxDialog || txToEdit != null) && wallets.isNotEmpty()) {
+        val editingTx = txToEdit
         AddTransactionDialog(
             wallets = wallets,
             categories = allCategories,
-            onDismiss = { showAddTxDialog = false },
-            onSave = { kind, amount, walletId, toWalletId, categoryId, note, txDate ->
-                val now = System.currentTimeMillis() / 1000L
-                core.addTransaction(
-                    kind = kind,
-                    amount = amount,
-                    walletId = walletId,
-                    toWalletId = toWalletId,
-                    categoryId = categoryId,
-                    note = note.ifBlank { null },
-                    transactionDate = txDate,
-                    createdAt = now
-                )
-                refreshKey++
-                showNotice("Transaksi berhasil ditambahkan")
+            initialTx = editingTx,
+            onDismiss = {
                 showAddTxDialog = false
+                txToEdit = null
+            },
+            onSave = { kind, amount, walletId, toWalletId, categoryId, note, txDate ->
+                if (editingTx != null) {
+                    core.updateTransaction(
+                        id = editingTx.id,
+                        kind = kind,
+                        amount = amount,
+                        walletId = walletId,
+                        toWalletId = toWalletId,
+                        categoryId = categoryId,
+                        note = note.ifBlank { null },
+                        transactionDate = txDate
+                    )
+                } else {
+                    val now = System.currentTimeMillis() / 1000L
+                    core.addTransaction(
+                        kind = kind,
+                        amount = amount,
+                        walletId = walletId,
+                        toWalletId = toWalletId,
+                        categoryId = categoryId,
+                        note = note.ifBlank { null },
+                        transactionDate = txDate,
+                        createdAt = now
+                    )
+                }
+                refreshKey++
+                showNotice(
+                    if (editingTx == null) "Transaksi berhasil ditambahkan"
+                    else "Transaksi berhasil diperbarui"
+                )
+                showAddTxDialog = false
+                txToEdit = null
             }
         )
     }
 
-    if (showAddBillDialog) {
+    if (showAddBillDialog || billToEdit != null) {
+        val editingBill = billToEdit
         AddBillDialog(
             wallets = wallets,
-            onDismiss = { showAddBillDialog = false },
+            initialBill = editingBill,
+            onDismiss = {
+                showAddBillDialog = false
+                billToEdit = null
+            },
             onSave = { name, amount, dueDate, isRecurring, autoDeduct, defaultWalletId, note ->
-                core.addBill(
-                    name,
-                    amount,
-                    dueDate,
-                    isRecurring,
-                    null,
-                    defaultWalletId,
-                    note.ifBlank { null }
-                )
+                if (editingBill != null) {
+                    core.updateBill(
+                        id = editingBill.id,
+                        name = name,
+                        amount = amount,
+                        dueDate = dueDate,
+                        isRecurring = isRecurring,
+                        defaultWalletId = defaultWalletId,
+                        note = note.ifBlank { null }
+                    )
+                } else {
+                    core.addBill(
+                        name,
+                        amount,
+                        dueDate,
+                        isRecurring,
+                        null,
+                        defaultWalletId,
+                        note.ifBlank { null }
+                    )
+                }
                 refreshKey++
                 val suffix = if (autoDeduct) " (autodebit)" else ""
-                showNotice("Tagihan $name$suffix berhasil ditambahkan")
+                showNotice(
+                    if (editingBill == null) "Tagihan $name$suffix berhasil ditambahkan"
+                    else "Tagihan $name berhasil diperbarui"
+                )
                 showAddBillDialog = false
+                billToEdit = null
             }
         )
     }
@@ -526,107 +566,5 @@ fun MainScreen(
                 showAddCategoryDialog = false
             }
         )
-    }
-}
-
-@Composable
-fun BillsTab(
-    pendingBills: List<Bill>,
-    paidBills: List<Bill>,
-    onPayClick: (Bill) -> Unit,
-    onDeleteClick: (Long) -> Unit
-) {
-    LazyColumn(
-        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        item {
-            Spacer(modifier = Modifier.height(4.dp))
-            Text("Belum Dibayar", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        }
-
-        if (pendingBills.isEmpty()) {
-            item {
-                Text(
-                    "Tidak ada tagihan pending. Tekan + untuk menambah tagihan baru.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        } else {
-            items(pendingBills, key = { it.id }) { bill ->
-                val isAuto = bill.note?.contains(AUTO_DEBIT_TAG) == true
-                val isOverdue = bill.dueDate <= (System.currentTimeMillis() / 1000L)
-
-                ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(bill.name, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-                            Text(
-                                "${formatRupiah(bill.amount)} • Jatuh tempo ${formatDate(bill.dueDate)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (isOverdue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (bill.isRecurring) {
-                                    Text(
-                                        "Bulanan",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                }
-                                if (isAuto) {
-                                    Text(
-                                        "Autodebit",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = Color(0xFF4CAF50)
-                                    )
-                                }
-                            }
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Button(onClick = { onPayClick(bill) }, contentPadding = PaddingValues(horizontal = 12.dp)) {
-                                Text("Bayar")
-                            }
-                            TextButton(onClick = { onDeleteClick(bill.id) }) {
-                                Text("×", color = MaterialTheme.colorScheme.error)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        if (paidBills.isNotEmpty()) {
-            item {
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Riwayat Lunas", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            }
-            items(paidBills, key = { "paid_${it.id}" }) { bill ->
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column {
-                            Text(bill.name, style = MaterialTheme.typography.bodyLarge)
-                            Text(
-                                formatRupiah(bill.amount),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFF4CAF50)
-                            )
-                        }
-                        Text("Lunas", style = MaterialTheme.typography.labelMedium, color = Color(0xFF4CAF50))
-                    }
-                }
-            }
-        }
-
-        item { Spacer(modifier = Modifier.height(80.dp)) }
     }
 }

@@ -88,6 +88,41 @@ pub fn get_wallet_balance(conn: &Connection, wallet_id: i64) -> Result<i64> {
     Ok(initial + net_change)
 }
 
+pub fn update_transaction(
+    conn: &Connection,
+    id: i64,
+    kind: &str,
+    amount: i64,
+    wallet_id: i64,
+    to_wallet_id: Option<i64>,
+    category_id: Option<i64>,
+    note: Option<&str>,
+    transaction_date: i64,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE transactions
+         SET kind = ?1,
+             amount = ?2,
+             wallet_id = ?3,
+             to_wallet_id = ?4,
+             category_id = ?5,
+             note = ?6,
+             transaction_date = ?7
+         WHERE id = ?8",
+        params![
+            kind,
+            amount,
+            wallet_id,
+            to_wallet_id,
+            category_id,
+            note,
+            transaction_date,
+            id
+        ],
+    )?;
+    Ok(())
+}
+
 /// Menghapus transaksi berdasarkan ID
 pub fn delete_transaction(conn: &Connection, id: i64) -> Result<usize> {
     conn.execute("DELETE FROM transactions WHERE id = ?1", params![id])

@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uniffi.tabungan_core.Bill
 import uniffi.tabungan_core.Category
+import uniffi.tabungan_core.Transaction
 import uniffi.tabungan_core.Wallet
 import java.text.NumberFormat
 import java.text.SimpleDateFormat
@@ -107,6 +108,7 @@ fun AddWalletDialog(
 fun AddTransactionDialog(
     wallets: List<Wallet>,
     categories: List<Category>,
+    initialTx: Transaction? = null,
     onDismiss: () -> Unit,
     onSave: (
         kind: String,
@@ -118,15 +120,22 @@ fun AddTransactionDialog(
         txDate: Long
     ) -> Unit
 ) {
-    var kind by remember { mutableStateOf("expense") }
-    var amountText by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
+    var kind by remember { mutableStateOf(initialTx?.kind ?: "expense") }
+    var amountText by remember { mutableStateOf(initialTx?.amount?.toString() ?: "") }
+    var note by remember { mutableStateOf(initialTx?.note ?: "") }
 
-    var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
+    var selectedWallet by remember {
+        mutableStateOf(
+            initialTx?.let { tx -> wallets.find { it.id == tx.walletId } } ?: wallets.firstOrNull()
+        )
+    }
     var walletExpanded by remember { mutableStateOf(false) }
 
     var selectedToWallet by remember {
-        mutableStateOf(wallets.firstOrNull { it.id != selectedWallet?.id })
+        mutableStateOf(
+            initialTx?.toWalletId?.let { id -> wallets.find { it.id == id } }
+                ?: wallets.firstOrNull { it.id != selectedWallet?.id }
+        )
     }
     var toWalletExpanded by remember { mutableStateOf(false) }
 
@@ -134,16 +143,26 @@ fun AddTransactionDialog(
         categories.filter { it.kind == kind }
     }
     var selectedCategory by remember(kind, filteredCategories) {
-        mutableStateOf(filteredCategories.firstOrNull())
+        mutableStateOf(
+            if (initialTx != null && initialTx.kind == kind) {
+                filteredCategories.find { it.id == initialTx.categoryId }
+            } else {
+                filteredCategories.firstOrNull()
+            }
+        )
     }
     var categoryExpanded by remember { mutableStateOf(false) }
 
-    var txDateMillis by remember { mutableStateOf(System.currentTimeMillis()) }
+    var txDateMillis by remember {
+        mutableStateOf(
+            initialTx?.let { it.transactionDate * 1000L } ?: System.currentTimeMillis()
+        )
+    }
     var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Catat Transaksi") },
+        title = { Text(if (initialTx == null) "Catat Transaksi" else "Edit Transaksi") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -317,7 +336,7 @@ fun AddTransactionDialog(
                 },
                 enabled = valid
             ) {
-                Text("Simpan")
+                Text(if (initialTx == null) "Simpan" else "Perbarui")
             }
         },
         dismissButton = {
@@ -350,6 +369,7 @@ fun AddTransactionDialog(
 @Composable
 fun AddBillDialog(
     wallets: List<Wallet>,
+    initialBill: Bill? = null,
     onDismiss: () -> Unit,
     onSave: (
         name: String,
@@ -361,21 +381,34 @@ fun AddBillDialog(
         note: String
     ) -> Unit
 ) {
-    var name by remember { mutableStateOf("") }
-    var amountText by remember { mutableStateOf("") }
-    var isRecurring by remember { mutableStateOf(true) }
-    var autoDeduct by remember { mutableStateOf(false) }
-    var note by remember { mutableStateOf("") }
+    val initialIsAuto = initialBill?.note?.contains(AUTO_DEBIT_TAG) == true
+    val initialCleanNote = initialBill?.note?.replace(AUTO_DEBIT_TAG, "")?.trim() ?: ""
 
-    var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
+    var name by remember { mutableStateOf(initialBill?.name ?: "") }
+    var amountText by remember { mutableStateOf(initialBill?.amount?.toString() ?: "") }
+    var isRecurring by remember { mutableStateOf(initialBill?.isRecurring ?: true) }
+    var autoDeduct by remember { mutableStateOf(initialIsAuto) }
+    var note by remember { mutableStateOf(initialCleanNote) }
+
+    var selectedWallet by remember {
+        mutableStateOf(
+            initialBill?.defaultWalletId?.let { id -> wallets.find { it.id == id } }
+                ?: wallets.firstOrNull()
+        )
+    }
     var walletExpanded by remember { mutableStateOf(false) }
 
-    var dueDateMillis by remember { mutableStateOf(System.currentTimeMillis() + 7L * 86400_000L) }
+    var dueDateMillis by remember {
+        mutableStateOf(
+            initialBill?.let { it.dueDate * 1000L }
+                ?: (System.currentTimeMillis() + 7L * 86400_000L)
+        )
+    }
     var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah Tagihan") },
+        title = { Text(if (initialBill == null) "Tambah Tagihan" else "Edit Tagihan") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -395,7 +428,6 @@ fun AddBillDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Dropdown Dompet
                 ExposedDropdownMenuBox(
                     expanded = walletExpanded,
                     onExpandedChange = { walletExpanded = !walletExpanded }
@@ -428,7 +460,6 @@ fun AddBillDialog(
                     }
                 }
 
-                // Pilih Tanggal Jatuh Tempo / Potong Otomatis
                 OutlinedButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth()
@@ -498,7 +529,7 @@ fun AddBillDialog(
                 },
                 enabled = name.trim().isNotEmpty() && amount > 0L
             ) {
-                Text("Simpan")
+                Text(if (initialBill == null) "Simpan" else "Perbarui")
             }
         },
         dismissButton = {

@@ -132,6 +132,38 @@ pub fn pay_bill(
     Ok((transaction_id, next_bill_id))
 }
 
+pub fn update_bill(
+    conn: &Connection,
+    id: i64,
+    name: &str,
+    amount: i64,
+    due_date: i64,
+    is_recurring: bool,
+    default_wallet_id: Option<i64>,
+    note: Option<&str>,
+) -> Result<()> {
+    conn.execute(
+        "UPDATE bills
+         SET name = ?1,
+             amount = ?2,
+             due_date = ?3,
+             is_recurring = ?4,
+             default_wallet_id = ?5,
+             note = ?6
+         WHERE id = ?7",
+        params![
+            name,
+            amount,
+            due_date,
+            if is_recurring { 1 } else { 0 },
+            default_wallet_id,
+            note,
+            id
+        ],
+    )?;
+    Ok(())
+}
+
 /// Menghapus jadwal tagihan berdasarkan ID
 pub fn delete_bill(conn: &Connection, id: i64) -> Result<usize> {
     conn.execute("DELETE FROM bills WHERE id = ?1", params![id])

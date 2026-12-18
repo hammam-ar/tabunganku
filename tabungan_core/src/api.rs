@@ -171,4 +171,52 @@ impl TabunganApp {
         bills::delete_bill(&conn, id)?;
         Ok(())
     }
+
+    pub fn update_transaction(
+        &self,
+        id: i64,
+        kind: String,
+        amount: i64,
+        wallet_id: i64,
+        to_wallet_id: Option<i64>,
+        category_id: Option<i64>,
+        note: Option<String>,
+        transaction_date: i64,
+    ) {
+        let conn = self.conn.lock().unwrap();
+        let _ = crate::transactions::update_transaction(
+            &conn,
+            id,
+            &kind,
+            amount,
+            wallet_id,
+            to_wallet_id,
+            category_id,
+            note.as_deref(),
+            transaction_date,
+        );
+    }
+
+    pub fn update_bill(
+        &self,
+        id: i64,
+        name: String,
+        amount: i64,
+        due_date: i64,
+        is_recurring: bool,
+        default_wallet_id: Option<i64>,
+        note: Option<String>,
+    ) {
+        let conn = self.conn.lock().unwrap();
+        let _ = crate::bills::update_bill(
+            &conn,
+            id,
+            &name,
+            amount,
+            due_date,
+            is_recurring,
+            default_wallet_id,
+            note.as_deref(),
+        );
+    }
 }

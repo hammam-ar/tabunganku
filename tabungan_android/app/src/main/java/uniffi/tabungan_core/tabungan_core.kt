@@ -748,6 +748,10 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -801,7 +805,11 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_tabungan_core_fn_method_tabunganapp_pay_bill(`ptr`: Pointer,`billId`: Long,`walletId`: Long,`paidAt`: Long,`nextDueDate`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_tabungan_core_fn_method_tabunganapp_update_bill(`ptr`: Pointer,`id`: Long,`name`: RustBuffer.ByValue,`amount`: Long,`dueDate`: Long,`isRecurring`: Byte,`defaultWalletId`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_tabungan_core_fn_method_tabunganapp_update_category_name(`ptr`: Pointer,`id`: Long,`name`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_tabungan_core_fn_method_tabunganapp_update_transaction(`ptr`: Pointer,`id`: Long,`kind`: RustBuffer.ByValue,`amount`: Long,`walletId`: Long,`toWalletId`: RustBuffer.ByValue,`categoryId`: RustBuffer.ByValue,`note`: RustBuffer.ByValue,`transactionDate`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tabungan_core_fn_method_tabunganapp_update_wallet(`ptr`: Pointer,`id`: Long,`name`: RustBuffer.ByValue,`initialBalance`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -945,7 +953,11 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tabungan_core_checksum_method_tabunganapp_pay_bill(
     ): Short
+    fun uniffi_tabungan_core_checksum_method_tabunganapp_update_bill(
+    ): Short
     fun uniffi_tabungan_core_checksum_method_tabunganapp_update_category_name(
+    ): Short
+    fun uniffi_tabungan_core_checksum_method_tabunganapp_update_transaction(
     ): Short
     fun uniffi_tabungan_core_checksum_method_tabunganapp_update_wallet(
     ): Short
@@ -1010,7 +1022,13 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_pay_bill() != 21228.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_update_bill() != 50235.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_update_category_name() != 53771.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_update_transaction() != 7694.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_update_wallet() != 29373.toShort()) {
@@ -1361,7 +1379,11 @@ public interface TabunganAppInterface {
     
     fun `payBill`(`billId`: kotlin.Long, `walletId`: kotlin.Long, `paidAt`: kotlin.Long, `nextDueDate`: kotlin.Long?): kotlin.Long?
     
+    fun `updateBill`(`id`: kotlin.Long, `name`: kotlin.String, `amount`: kotlin.Long, `dueDate`: kotlin.Long, `isRecurring`: kotlin.Boolean, `defaultWalletId`: kotlin.Long?, `note`: kotlin.String?)
+    
     fun `updateCategoryName`(`id`: kotlin.Long, `name`: kotlin.String)
+    
+    fun `updateTransaction`(`id`: kotlin.Long, `kind`: kotlin.String, `amount`: kotlin.Long, `walletId`: kotlin.Long, `toWalletId`: kotlin.Long?, `categoryId`: kotlin.Long?, `note`: kotlin.String?, `transactionDate`: kotlin.Long)
     
     fun `updateWallet`(`id`: kotlin.Long, `name`: kotlin.String, `initialBalance`: kotlin.Long)
     
@@ -1634,6 +1656,17 @@ open class TabunganApp: Disposable, AutoCloseable, TabunganAppInterface {
     }
     
 
+    override fun `updateBill`(`id`: kotlin.Long, `name`: kotlin.String, `amount`: kotlin.Long, `dueDate`: kotlin.Long, `isRecurring`: kotlin.Boolean, `defaultWalletId`: kotlin.Long?, `note`: kotlin.String?)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tabungan_core_fn_method_tabunganapp_update_bill(
+        it, FfiConverterLong.lower(`id`),FfiConverterString.lower(`name`),FfiConverterLong.lower(`amount`),FfiConverterLong.lower(`dueDate`),FfiConverterBoolean.lower(`isRecurring`),FfiConverterOptionalLong.lower(`defaultWalletId`),FfiConverterOptionalString.lower(`note`),_status)
+}
+    }
+    
+    
+
     
     @Throws(AppException::class)override fun `updateCategoryName`(`id`: kotlin.Long, `name`: kotlin.String)
         = 
@@ -1641,6 +1674,17 @@ open class TabunganApp: Disposable, AutoCloseable, TabunganAppInterface {
     uniffiRustCallWithError(AppException) { _status ->
     UniffiLib.INSTANCE.uniffi_tabungan_core_fn_method_tabunganapp_update_category_name(
         it, FfiConverterLong.lower(`id`),FfiConverterString.lower(`name`),_status)
+}
+    }
+    
+    
+
+    override fun `updateTransaction`(`id`: kotlin.Long, `kind`: kotlin.String, `amount`: kotlin.Long, `walletId`: kotlin.Long, `toWalletId`: kotlin.Long?, `categoryId`: kotlin.Long?, `note`: kotlin.String?, `transactionDate`: kotlin.Long)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_tabungan_core_fn_method_tabunganapp_update_transaction(
+        it, FfiConverterLong.lower(`id`),FfiConverterString.lower(`kind`),FfiConverterLong.lower(`amount`),FfiConverterLong.lower(`walletId`),FfiConverterOptionalLong.lower(`toWalletId`),FfiConverterOptionalLong.lower(`categoryId`),FfiConverterOptionalString.lower(`note`),FfiConverterLong.lower(`transactionDate`),_status)
 }
     }
     

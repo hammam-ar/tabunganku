@@ -31,6 +31,7 @@ fun TransTab(
     transactions: List<Transaction>,
     wallets: List<Wallet>,
     categories: List<Category>,
+    onEditTx: (Transaction) -> Unit,
     onDeleteTx: (Long) -> Unit
 ) {
     var viewMode by remember { mutableStateOf(TransViewMode.DAILY) }
@@ -54,7 +55,6 @@ fun TransTab(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Switch Harian / Bulanan
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -75,7 +75,6 @@ fun TransTab(
             )
         }
 
-        // Header navigasi bulan/tahun
         val currentOffset = pagerState.currentPage - INITIAL_PAGE
         val headerLabel = remember(viewMode, currentOffset) {
             val cal = baseCal.clone() as Calendar
@@ -110,7 +109,6 @@ fun TransTab(
             }) { Text("›", style = MaterialTheme.typography.headlineSmall) }
         }
 
-        // Pager yang bisa digeser kiri / kanan
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize()
@@ -149,13 +147,16 @@ fun TransTab(
         }
     }
 
-    // Pop-up Detail Transaksi
     selectedTx?.let { tx ->
         TransactionDetailDialog(
             tx = tx,
             wallets = wallets,
             categories = categories,
             onDismiss = { selectedTx = null },
+            onEdit = {
+                selectedTx = null
+                onEditTx(tx)
+            },
             onDelete = {
                 onDeleteTx(tx.id)
                 selectedTx = null
@@ -302,6 +303,7 @@ private fun TransactionDetailDialog(
     wallets: List<Wallet>,
     categories: List<Category>,
     onDismiss: () -> Unit,
+    onEdit: () -> Unit,
     onDelete: () -> Unit
 ) {
     val kindLabel = when (tx.kind) {
@@ -347,8 +349,13 @@ private fun TransactionDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Tutup")
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                TextButton(onClick = onEdit) {
+                    Text("Edit")
+                }
+                TextButton(onClick = onDismiss) {
+                    Text("Tutup")
+                }
             }
         },
         dismissButton = {
