@@ -39,6 +39,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+const val AUTO_DEBIT_TAG = "[AUTO]"
+
 fun formatRupiah(amount: Long): String {
     val formatter = NumberFormat.getCurrencyInstance(Locale("in", "ID"))
     formatter.maximumFractionDigits = 0
@@ -144,7 +146,6 @@ fun AddTransactionDialog(
         title = { Text("Catat Transaksi") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Pilihan jenis transaksi
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(
                         selected = kind == "expense",
@@ -163,7 +164,6 @@ fun AddTransactionDialog(
                     )
                 }
 
-                // Nominal
                 OutlinedTextField(
                     value = amountText,
                     onValueChange = { amountText = it.filter { c -> c.isDigit() } },
@@ -173,7 +173,6 @@ fun AddTransactionDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Dropdown Dompet (Asal)
                 ExposedDropdownMenuBox(
                     expanded = walletExpanded,
                     onExpandedChange = { walletExpanded = !walletExpanded }
@@ -209,7 +208,6 @@ fun AddTransactionDialog(
                     }
                 }
 
-                // Dropdown Dompet Tujuan (khusus Transfer)
                 if (kind == "transfer") {
                     val targetWallets = wallets.filter { it.id != selectedWallet?.id }
                     ExposedDropdownMenuBox(
@@ -244,7 +242,6 @@ fun AddTransactionDialog(
                         }
                     }
                 } else {
-                    // Dropdown Kategori (khusus Masuk / Keluar)
                     ExposedDropdownMenuBox(
                         expanded = categoryExpanded,
                         onExpandedChange = { categoryExpanded = !categoryExpanded }
@@ -285,7 +282,6 @@ fun AddTransactionDialog(
                     }
                 }
 
-                // Tanggal
                 OutlinedButton(
                     onClick = { showDatePicker = true },
                     modifier = Modifier.fillMaxWidth()
@@ -293,7 +289,6 @@ fun AddTransactionDialog(
                     Text("Tanggal: ${formatDate(txDateMillis / 1000L)}")
                 }
 
-                // Catatan
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -351,6 +346,7 @@ fun AddTransactionDialog(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddBillDialog(
     wallets: List<Wallet>,
@@ -360,15 +356,22 @@ fun AddBillDialog(
         amount: Long,
         dueDate: Long,
         isRecurring: Boolean,
+        autoDeduct: Boolean,
         defaultWalletId: Long?,
         note: String
     ) -> Unit
 ) {
     var name by remember { mutableStateOf("") }
     var amountText by remember { mutableStateOf("") }
-    var isRecurring by remember { mutableStateOf(false) }
+    var isRecurring by remember { mutableStateOf(true) }
+    var autoDeduct by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf("") }
+
+    var selectedWallet by remember { mutableStateOf(wallets.firstOrNull()) }
+    var walletExpanded by remember { mutableStateOf(false) }
+
     var dueDateMillis by remember { mutableStateOf(System.currentTimeMillis() + 7L * 86400_000L) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -379,6 +382,7 @@ fun AddBillDialog(
                     value = name,
                     onValueChange = { name = it },
                     label = { Text("Nama Tagihan") },
+                    placeholder = { Text("Misal: Biaya Admin BRI, Listrik") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -390,16 +394,79 @@ fun AddBillDialog(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+
+                // Dropdown Dompet
+                ExposedDropdownMenuBox(
+                    expanded = walletExpanded,
+                    onExpandedChange = { walletExpanded = !walletExpanded }
                 ) {
-                    Checkbox(
+                    OutlinedTextField(
+                        value = selectedWallet?.name ?: "Pilih Dompet",
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Dompet Pembayaran") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = walletExpanded)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = walletExpanded,
+                        onDismissRequest = { walletExpanded = false }
+                    ) {
+                        wallets.forEach { w ->
+                            DropdownMenuItem(
+                                text = { Text(w.name) },
+                                onClick = {
+                                    selectedWallet = w
+                                    walletExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                // Pilih Tanggal Jatuh Tempo / Potong Otomatis
+                OutlinedButton(
+                    onClick = { showDatePicker = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Jatuh Tempo: ${formatDate(dueDateMillis / 1000L)}")
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Berulang bulanan", style = MaterialTheme.typography.bodyMedium)
+                    Switch(
                         checked = isRecurring,
                         onCheckedChange = { isRecurring = it }
                     )
-                    Text("Berulang bulanan")
                 }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Otomatis potong saldo", style = MaterialTheme.typography.bodyMedium)
+                        Text(
+                            "Langsung terpotong saat jatuh tempo",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = autoDeduct,
+                        onCheckedChange = { autoDeduct = it }
+                    )
+                }
+
                 OutlinedTextField(
                     value = note,
                     onValueChange = { note = it },
@@ -413,13 +480,20 @@ fun AddBillDialog(
             val amount = amountText.toLongOrNull() ?: 0L
             Button(
                 onClick = {
+                    val cleanNote = note.trim()
+                    val finalNote = if (autoDeduct) {
+                        if (cleanNote.isEmpty()) AUTO_DEBIT_TAG else "$cleanNote $AUTO_DEBIT_TAG"
+                    } else {
+                        cleanNote
+                    }
                     onSave(
                         name.trim(),
                         amount,
                         dueDateMillis / 1000L,
                         isRecurring,
-                        wallets.firstOrNull()?.id,
-                        note.trim()
+                        autoDeduct,
+                        selectedWallet?.id,
+                        finalNote
                     )
                 },
                 enabled = name.trim().isNotEmpty() && amount > 0L
@@ -431,16 +505,42 @@ fun AddBillDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showDatePicker) {
+        val datePickerState = rememberDatePickerState(initialSelectedDateMillis = dueDateMillis)
+        DatePickerDialog(
+            onDismissRequest = { showDatePicker = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        datePickerState.selectedDateMillis?.let { dueDateMillis = it }
+                        showDatePicker = false
+                    }
+                ) { Text("OK") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+            }
+        ) {
+            DatePicker(state = datePickerState)
+        }
+    }
 }
 
 @Composable
 fun PayBillDialog(
     bill: Bill,
     wallets: List<Wallet>,
+    balances: Map<Long, Long>,
     onDismiss: () -> Unit,
     onConfirm: (walletId: Long) -> Unit
 ) {
-    var selectedWalletId by remember { mutableStateOf(wallets.first().id) }
+    var selectedWalletId by remember {
+        mutableStateOf(
+            bill.defaultWalletId?.takeIf { id -> wallets.any { it.id == id } }
+                ?: wallets.first().id
+        )
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -450,6 +550,7 @@ fun PayBillDialog(
                 Text("Nominal: ${formatRupiah(bill.amount)}", fontWeight = FontWeight.SemiBold)
                 Text("Pilih dompet pembayaran:", style = MaterialTheme.typography.bodySmall)
                 wallets.forEach { w ->
+                    val saldo = balances[w.id] ?: 0L
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -462,7 +563,18 @@ fun PayBillDialog(
                             onClick = { selectedWalletId = w.id }
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(w.name)
+                        Column {
+                            Text(w.name, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                "Saldo: ${formatRupiah(saldo)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (saldo < bill.amount) {
+                                    MaterialTheme.colorScheme.error
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                }
+                            )
+                        }
                     }
                 }
             }
