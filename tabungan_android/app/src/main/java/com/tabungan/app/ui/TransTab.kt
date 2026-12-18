@@ -1,5 +1,6 @@
 package com.tabungan.app.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -23,7 +24,7 @@ import java.util.Locale
 
 enum class TransViewMode { DAILY, MONTHLY }
 
-private const val INITIAL_PAGE = 5000 // Angka tengah agar bisa geser bebas ke kiri & kanan
+private const val INITIAL_PAGE = 5000
 
 @Composable
 fun TransTab(
@@ -33,6 +34,8 @@ fun TransTab(
     onDeleteTx: (Long) -> Unit
 ) {
     var viewMode by remember { mutableStateOf(TransViewMode.DAILY) }
+    var selectedTx by remember { mutableStateOf<Transaction?>(null) }
+
     val pagerState = rememberPagerState(initialPage = INITIAL_PAGE) { INITIAL_PAGE * 2 }
     val coroutineScope = rememberCoroutineScope()
 
@@ -46,7 +49,6 @@ fun TransTab(
         }
     }
 
-    // Reset pager ke tengah (bulan/tahun ini) saat ganti mode
     LaunchedEffect(viewMode) {
         pagerState.scrollToPage(INITIAL_PAGE)
     }
@@ -73,7 +75,7 @@ fun TransTab(
             )
         }
 
-        // Header navigasi bulan/tahun (bisa diklik panah atau swipe pager)
+        // Header navigasi bulan/tahun
         val currentOffset = pagerState.currentPage - INITIAL_PAGE
         val headerLabel = remember(viewMode, currentOffset) {
             val cal = baseCal.clone() as Calendar
@@ -130,6 +132,7 @@ fun TransTab(
                     transactions = filtered,
                     wallets = wallets,
                     categories = categories,
+                    onTxClick = { tx -> selectedTx = tx },
                     onDeleteTx = onDeleteTx
                 )
             } else {
@@ -145,6 +148,20 @@ fun TransTab(
             }
         }
     }
+
+    // Pop-up Detail Transaksi
+    selectedTx?.let { tx ->
+        TransactionDetailDialog(
+            tx = tx,
+            wallets = wallets,
+            categories = categories,
+            onDismiss = { selectedTx = null },
+            onDelete = {
+                onDeleteTx(tx.id)
+                selectedTx = null
+            }
+        )
+    }
 }
 
 @Composable
@@ -152,6 +169,7 @@ private fun DailyTransList(
     transactions: List<Transaction>,
     wallets: List<Wallet>,
     categories: List<Category>,
+    onTxClick: (Transaction) -> Unit,
     onDeleteTx: (Long) -> Unit
 ) {
     if (transactions.isEmpty()) {
@@ -229,7 +247,11 @@ private fun DailyTransList(
                     if (catName != null) append(" • $catName")
                 }
 
-                Card(modifier = Modifier.fillMaxWidth()) {
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onTxClick(tx) }
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -260,13 +282,99 @@ private fun DailyTransList(
                                 onClick = { onDeleteTx(tx.id) },
                                 contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
                             ) {
-                                Text("Hapus", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                Text(
+                                    "Hapus",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TransactionDetailDialog(
+    tx: Transaction,
+    wallets: List<Wallet>,
+    categories: List<Category>,
+    onDismiss: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val kindLabel = when (tx.kind) {
+        "income" -> "Pemasukan"
+        "expense" -> "Pengeluaran"
+        else -> "Transfer"
+    }
+    val kindColor = when (tx.kind) {
+        "income" -> Color(0xFF4CAF50)
+        "expense" -> Color(0xFFEF5350)
+        else -> Color(0xFF64B5F6)
+    }
+    val sign = when (tx.kind) {
+        "income" -> "+"
+        "expense" -> "-"
+        else -> "⇄ "
+    }
+    val walletName = wallets.find { it.id == tx.walletId }?.name ?: "Dompet #${tx.walletId}"
+    val toWalletName = tx.toWalletId?.let { id -> wallets.find { it.id == id }?.name ?: "Dompet #$id" }
+    val catName = tx.categoryId?.let { id -> categories.find { it.id == id }?.name } ?: "Tanpa Kategori"
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Detail Transaksi") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "$sign${formatRupiah(tx.amount)}",
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = kindColor
+                )
+                HorizontalDivider()
+                DetailRow("Jenis", kindLabel)
+                DetailRow("Tanggal", formatDate(tx.transactionDate))
+                DetailRow(if (tx.kind == "transfer") "Dari Dompet" else "Dompet", walletName)
+                if (toWalletName != null) {
+                    DetailRow("Ke Dompet", toWalletName)
+                } else {
+                    DetailRow("Kategori", catName)
+                }
+                DetailRow("Catatan", tx.note?.takeIf { it.isNotBlank() } ?: "-")
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Tutup")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDelete) {
+                Text("Hapus", color = MaterialTheme.colorScheme.error)
+            }
+        }
+    )
+}
+
+@Composable
+private fun DetailRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Text(
+            text = value,
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Medium
+        )
     }
 }
 
