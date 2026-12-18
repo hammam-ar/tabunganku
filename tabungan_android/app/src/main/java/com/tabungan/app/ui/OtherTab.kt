@@ -2,14 +2,10 @@ package com.tabungan.app.ui
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
-import androidx.compose.material.icons.outlined.Payments
-import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -17,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import uniffi.tabungan_core.Category
+import uniffi.tabungan_core.Wallet
 
 enum class ThemeMode(val label: String) {
     SYSTEM("Sistem"),
@@ -24,27 +21,19 @@ enum class ThemeMode(val label: String) {
     LIGHT("Terang")
 }
 
-private data class StorageGroup(
-    val title: String,
-    val examples: List<String>
-)
-
-private val defaultStorageGroups = listOf(
-    StorageGroup("Cash", listOf("Cash")),
-    StorageGroup("Bank", listOf("BRI", "BCA", "BNI")),
-    StorageGroup("E-Wallet", listOf("SPay", "GoPay", "OVO")),
-    StorageGroup("Digital Bank", listOf("Jago", "SeaBank", "Krom"))
-)
+private val storageTypes = listOf("Cash", "Bank", "E-Wallet", "Digital Bank")
 
 @Composable
 fun OtherTab(
     themeMode: ThemeMode,
     onThemeModeChange: (ThemeMode) -> Unit,
+    wallets: List<Wallet>,
+    onArchiveWallet: (Long) -> Unit,
     expenseCategories: List<Category>,
     incomeCategories: List<Category>,
     onAddCategory: () -> Unit,
     onArchiveCategory: (Long) -> Unit,
-    onQuickAddWallet: (name: String) -> Unit
+    onAddStorageClick: () -> Unit
 ) {
     var catTab by remember { mutableIntStateOf(0) } // 0 = Pengeluaran, 1 = Pemasukan
 
@@ -88,71 +77,84 @@ fun OtherTab(
             }
         }
 
-        // 2. Tipe Penyimpanan (Preset Akun)
+        // 2. Tipe Penyimpanan
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = Icons.Outlined.AccountBalanceWallet,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary
-                        )
-                        Text(
-                            text = "Tipe Penyimpanan",
-                            style = MaterialTheme.typography.titleMedium,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Text(
-                        text = "Ketuk salah satu untuk langsung menambah akun ke halaman Asset.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-
-                    defaultStorageGroups.forEach { group ->
-                        val icon = when (group.title) {
-                            "Cash" -> Icons.Outlined.Payments
-                            "Bank" -> Icons.Outlined.AccountBalance
-                            "E-Wallet" -> Icons.Outlined.AccountBalanceWallet
-                            else -> Icons.Outlined.Smartphone
-                        }
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = icon,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(16.dp),
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.AccountBalanceWallet,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Column {
+                                Text(
+                                    text = "Tipe Penyimpanan",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
-                                    text = group.title,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Medium
+                                    text = "Cash, Bank, E-Wallet, Digital Bank",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
-                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                group.examples.forEach { accountName ->
-                                    SuggestionChip(
-                                        onClick = { onQuickAddWallet(accountName) },
-                                        label = { Text("+ $accountName") }
-                                    )
+                        }
+                        TextButton(onClick = onAddStorageClick) {
+                            Text("+ Tambah")
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    if (wallets.isEmpty()) {
+                        Text(
+                            text = "Belum ada akun penyimpanan.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    } else {
+                        wallets.forEach { wallet ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(wallet.name, style = MaterialTheme.typography.bodyLarge)
+                                if (wallets.size > 1) {
+                                    TextButton(
+                                        onClick = { onArchiveWallet(wallet.id) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                    ) {
+                                        Text(
+                                            text = "Arsip",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.error
+                                        )
+                                    }
                                 }
                             }
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
                         }
                     }
                 }
             }
         }
+
 
         // 3. Kategori Pemasukan & Pengeluaran
         item {
@@ -227,11 +229,91 @@ fun OtherTab(
                                     )
                                 }
                             }
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
                         }
                     }
                 }
             }
         }
     }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun AddStorageDialog(
+    onDismiss: () -> Unit,
+    onConfirm: (type: String, name: String) -> Unit
+) {
+    var selectedType by remember { mutableStateOf(storageTypes.first()) }
+    var dropdownExpanded by remember { mutableStateOf(false) }
+    var accountName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Tambah Tipe Penyimpanan") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                ExposedDropdownMenuBox(
+                    expanded = dropdownExpanded,
+                    onExpandedChange = { dropdownExpanded = !dropdownExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = selectedType,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Tipe Penyimpanan") },
+                        trailingIcon = {
+                            ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .menuAnchor()
+                    )
+                    ExposedDropdownMenu(
+                        expanded = dropdownExpanded,
+                        onDismissRequest = { dropdownExpanded = false }
+                    ) {
+                        storageTypes.forEach { type ->
+                            DropdownMenuItem(
+                                text = { Text(type) },
+                                onClick = {
+                                    selectedType = type
+                                    dropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                OutlinedTextField(
+                    value = accountName,
+                    onValueChange = { accountName = it },
+                    label = { Text("Nama Akun") },
+                    placeholder = { Text("Misal: BRI, Jago, GoPay, Cash") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val trimmed = accountName.trim()
+                    if (trimmed.isNotEmpty()) {
+                        onConfirm(selectedType, trimmed)
+                    }
+                },
+                enabled = accountName.trim().isNotEmpty()
+            ) {
+                Text("Simpan")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Batal")
+            }
+        }
+    )
 }

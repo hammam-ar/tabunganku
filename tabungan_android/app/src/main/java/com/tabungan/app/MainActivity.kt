@@ -1,8 +1,10 @@
 package com.tabungan.app
 
+import android.content.Context
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -14,14 +16,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.tabungan.app.ui.*
+import java.io.File
+import kotlinx.coroutines.launch
 import uniffi.tabungan_core.Bill
 import uniffi.tabungan_core.Category
 import uniffi.tabungan_core.TabunganApp
 import uniffi.tabungan_core.Transaction
 import uniffi.tabungan_core.Wallet
-import java.io.File
-import android.content.Context
-import androidx.compose.foundation.isSystemInDarkTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -30,10 +31,11 @@ class MainActivity : ComponentActivity() {
         val dbPath = File(filesDir, "tabungan.db").absolutePath
         val core = TabunganApp(dbPath)
 
-        // Data awal agar langsung enak dicoba
+        // Data awal: Cash dengan saldo 0
         if (core.getWallets(includeArchived = false).isEmpty()) {
-            core.addWallet("Dompet Utama", 500_000L)
+            core.addWallet("Cash", 0L)
         }
+
         if (core.getCategories("expense", false).isEmpty()) {
             core.addCategory("Makan", "expense")
             core.addCategory("Transport", "expense")
@@ -97,83 +99,125 @@ fun MainScreen(
     var showAddTxDialog by remember { mutableStateOf(false) }
     var showAddBillDialog by remember { mutableStateOf(false) }
     var showAddCategoryDialog by remember { mutableStateOf(false) }
+    var showAddStorageDialog by remember { mutableStateOf(false) }
     var billToPay by remember { mutableStateOf<Bill?>(null) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+    val coroutineScope = rememberCoroutineScope()
+
+    fun showNotice(message: String) {
+        coroutineScope.launch {
+            snackbarHostState.currentSnackbarData?.dismiss()
+            snackbarHostState.showSnackbar(message)
+        }
+    }
 
     val tabTitles = listOf("Transaction", "Statistic", "Bills", "Asset", "Other")
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = { Text(tabTitles[selectedTab], fontWeight = FontWeight.Bold) }
-            )
-        },
-        bottomBar = {
-            ExpandingBottomBar(
-                items = appNavItems,
-                selectedIndex = selectedTab,
-                onItemSelected = { selectedTab = it }
-            )
-        },
-
-        floatingActionButton = {
-            if (selectedTab == 0 || selectedTab == 2 || selectedTab == 3) {
-                FloatingActionButton(
-                    onClick = {
-                        when (selectedTab) {
-                            0 -> if (wallets.isNotEmpty()) showAddTxDialog = true
-                            2 -> showAddBillDialog = true
-                            3 -> showAddWalletDialog = true
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = { Text(tabTitles[selectedTab], fontWeight = FontWeight.Bold) }
+                )
+            },
+            bottomBar = {
+                ExpandingBottomBar(
+                    items = appNavItems,
+                    selectedIndex = selectedTab,
+                    onItemSelected = { selectedTab = it }
+                )
+            },
+            floatingActionButton = {
+                if (selectedTab == 0 || selectedTab == 2 || selectedTab == 3) {
+                    FloatingActionButton(
+                        onClick = {
+                            when (selectedTab) {
+                                0 -> if (wallets.isNotEmpty()) showAddTxDialog = true
+                                2 -> showAddBillDialog = true
+                                3 -> showAddWalletDialog = true
+                            }
                         }
+                    ) {
+                        Text("+", style = MaterialTheme.typography.headlineSmall)
                     }
-                ) {
-                    Text("+", style = MaterialTheme.typography.headlineSmall)
+                }
+            }
+        ) { padding ->
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
+                when (selectedTab) {
+                    0 -> TransTab(
+                        transactions = transactions,
+                        wallets = wallets,
+                        categories = allCategories,
+                        onDeleteTx = { id ->
+                            core.deleteTransaction(id)
+                            refreshKey++
+                            showNotice("Transaksi berhasil dihapus")
+                        }
+                    )
+                    1 -> StatsTab(
+                        transactions = transactions,
+                        categories = allCategories
+                    )
+                    2 -> BillsTab(
+                        pendingBills = pendingBills,
+                        paidBills = paidBills,
+                        onPayClick = { bill -> billToPay = bill },
+                        onDeleteClick = { id ->
+                            core.deleteBill(id)
+                            refreshKey++
+                            showNotice("Tagihan berhasil dihapus")
+                        }
+                    )
+                    3 -> AssetTab(
+                        wallets = wallets,
+                        balances = balances,
+                        totalBalance = totalBalance,
+                        onArchiveWallet = { id ->
+                            core.archiveWallet(id)
+                            refreshKey++
+                            showNotice("Akun berhasil diarsipkan")
+                        }
+                    )
+                    4 -> OtherTab(
+                        themeMode = themeMode,
+                        onThemeModeChange = { mode ->
+                            onThemeModeChange(mode)
+                            showNotice("Tema diubah ke ${mode.label}")
+                        },
+                        wallets = wallets,
+                        onArchiveWallet = { id ->
+                            core.archiveWallet(id)
+                            refreshKey++
+                            showNotice("Penyimpanan berhasil diarsipkan")
+                        },
+                        expenseCategories = expenseCategories,
+                        incomeCategories = incomeCategories,
+                        onAddCategory = { showAddCategoryDialog = true },
+                        onArchiveCategory = { id ->
+                            core.archiveCategory(id)
+                            refreshKey++
+                            showNotice("Kategori berhasil diarsipkan")
+                        },
+                        onAddStorageClick = { showAddStorageDialog = true }
+                    )
                 }
             }
         }
 
-
-    ) { padding ->
-        Box(modifier = Modifier.fillMaxSize().padding(padding)) {
-            when (selectedTab) {
-                0 -> TransTab(
-                    transactions = transactions,
-                    wallets = wallets,
-                    categories = allCategories,
-                    onDeleteTx = { id -> core.deleteTransaction(id); refreshKey++ }
-                )
-                    1 -> StatsTab(
-                    transactions = transactions,
-                    categories = allCategories
-                )
-                2 -> BillsTab(
-                    pendingBills = pendingBills,
-                    paidBills = paidBills,
-                    onPayClick = { bill -> billToPay = bill },
-                    onDeleteClick = { id -> core.deleteBill(id); refreshKey++ }
-                )
-                    3 -> AssetTab(
-                    wallets = wallets,
-                    balances = balances,
-                    totalBalance = totalBalance,
-                    onArchiveWallet = { id -> core.archiveWallet(id); refreshKey++ }
-                )
-                    4 -> OtherTab(
-                    themeMode = themeMode,
-                    onThemeModeChange = onThemeModeChange,
-                    expenseCategories = expenseCategories,
-                    incomeCategories = incomeCategories,
-                    onAddCategory = { showAddCategoryDialog = true },
-                    onArchiveCategory = { id -> core.archiveCategory(id); refreshKey++ },
-                    onQuickAddWallet = { name ->
-                        // Hindari duplikat kalau nama akun sudah ada
-                        if (wallets.none { it.name.equals(name, ignoreCase = true) }) {
-                            core.addWallet(name, 0L)
-                            refreshKey++
-                        }
-                    }
-                )
-            }
-        }
+        // Notifikasi muncul di ATAS layar
+        SnackbarHost(
+            hostState = snackbarHostState,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .statusBarsPadding()
+                .padding(top = 8.dp, start = 16.dp, end = 16.dp)
+        )
     }
 
     // Dialogs
@@ -183,12 +227,13 @@ fun MainScreen(
             onSave = { name, initial ->
                 core.addWallet(name, initial)
                 refreshKey++
+                showNotice("Akun $name berhasil ditambahkan")
                 showAddWalletDialog = false
             }
         )
     }
 
-        if (showAddTxDialog && wallets.isNotEmpty()) {
+    if (showAddTxDialog && wallets.isNotEmpty()) {
         AddTransactionDialog(
             wallets = wallets,
             categories = allCategories,
@@ -206,11 +251,11 @@ fun MainScreen(
                     createdAt = now
                 )
                 refreshKey++
+                showNotice("Transaksi berhasil ditambahkan")
                 showAddTxDialog = false
             }
         )
     }
-
 
     if (showAddBillDialog) {
         AddBillDialog(
@@ -219,7 +264,24 @@ fun MainScreen(
             onSave = { name, amount, dueDate, isRecurring, defaultWalletId, note ->
                 core.addBill(name, amount, dueDate, isRecurring, null, defaultWalletId, note.ifBlank { null })
                 refreshKey++
+                showNotice("Tagihan $name berhasil ditambahkan")
                 showAddBillDialog = false
+            }
+        )
+    }
+
+    if (showAddStorageDialog) {
+        AddStorageDialog(
+            onDismiss = { showAddStorageDialog = false },
+            onConfirm = { type, name ->
+                if (wallets.none { it.name.equals(name, ignoreCase = true) }) {
+                    core.addWallet(name, 0L)
+                    refreshKey++
+                    showNotice("$name ($type) berhasil ditambahkan")
+                } else {
+                    showNotice("Akun $name sudah ada")
+                }
+                showAddStorageDialog = false
             }
         )
     }
@@ -235,6 +297,7 @@ fun MainScreen(
                     val nextDue = if (bill.isRecurring) bill.dueDate + (30L * 86400L) else null
                     core.payBill(bill.id, walletId, now, nextDue)
                     refreshKey++
+                    showNotice("Tagihan ${bill.name} berhasil dibayar")
                     billToPay = null
                 }
             )
@@ -247,6 +310,7 @@ fun MainScreen(
             onSave = { name, kind ->
                 core.addCategory(name, kind)
                 refreshKey++
+                showNotice("Kategori $name berhasil ditambahkan")
                 showAddCategoryDialog = false
             }
         )
