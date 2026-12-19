@@ -5,7 +5,7 @@ import android.app.Activity
 import android.content.Context
 import android.os.Build
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,6 +22,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -44,7 +45,7 @@ data class ConfirmAction(
     val onConfirm: () -> Unit
 )
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -87,6 +88,8 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             var themeMode by remember { mutableStateOf(initialTheme) }
+            var isUnlocked by remember { mutableStateOf(!AppLockManager.isLockEnabled(this)) }
+
             val useDarkTheme = when (themeMode) {
                 ThemeMode.SYSTEM -> isSystemInDarkTheme()
                 ThemeMode.DARK -> true
@@ -96,14 +99,18 @@ class MainActivity : ComponentActivity() {
             MaterialTheme(
                 colorScheme = if (useDarkTheme) darkColorScheme() else lightColorScheme()
             ) {
-                MainScreen(
-                    core = core,
-                    themeMode = themeMode,
-                    onThemeModeChange = { mode ->
-                        themeMode = mode
-                        prefs.edit().putString("theme_mode", mode.name).apply()
-                    }
-                )
+                if (!isUnlocked) {
+                    AppLockScreen(onUnlocked = { isUnlocked = true })
+                } else {
+                    MainScreen(
+                        core = core,
+                        themeMode = themeMode,
+                        onThemeModeChange = { mode ->
+                            themeMode = mode
+                            prefs.edit().putString("theme_mode", mode.name).apply()
+                        }
+                    )
+                }
             }
         }
     }
@@ -120,6 +127,7 @@ fun MainScreen(
     val lifecycleOwner = LocalLifecycleOwner.current
     var selectedTab by remember { mutableIntStateOf(0) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var lastBackPressTime by remember { mutableLongStateOf(0L) }
 
     val wallets = remember(refreshKey) { core.getWallets(false) }
     val allWallets = remember(refreshKey) { core.getWallets(true) }
@@ -151,9 +159,13 @@ fun MainScreen(
     var showAddCategoryDialog by remember { mutableStateOf(false) }
     var showAddStorageDialog by remember { mutableStateOf(false) }
     var showNotificationsMenu by remember { mutableStateOf(false) }
+    var showSetupPinDialog by remember { mutableStateOf(false) }
     var billToPay by remember { mutableStateOf<Bill?>(null) }
     var pendingConfirm by remember { mutableStateOf<ConfirmAction?>(null) }
     var selectedAssetWallet by remember { mutableStateOf<Wallet?>(null) }
+
+    var isLockEnabled by remember { mutableStateOf(AppLockManager.isLockEnabled(context)) }
+    var isBiometricEnabled by remember { mutableStateOf(AppLockManager.isBiometricEnabled(context)) }
 
     var appNotices by remember { mutableStateOf(NoticeStore.load(context)) }
     var unreadCount by remember { mutableIntStateOf(NoticeStore.getUnreadCount(context)) }
@@ -170,6 +182,24 @@ fun MainScreen(
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(message)
+        }
+    }
+
+    // Cegat gesture Back / swipe dari tepi layar supaya tidak langsung keluar aplikasi
+    BackHandler(enabled = true) {
+        when {
+            showNotificationsMenu -> showNotificationsMenu = false
+            selectedAssetWallet != null -> selectedAssetWallet = null
+            selectedTab != 0 -> selectedTab = 0
+            else -> {
+                val now = System.currentTimeMillis()
+                if (now - lastBackPressTime < 2000L) {
+                    (context as? Activity)?.finish()
+                } else {
+                    lastBackPressTime = now
+                    showNotice("Tekan atau swipe kembali lagi untuk keluar")
+                }
+            }
         }
     }
 
@@ -268,6 +298,27 @@ fun MainScreen(
                 showNotice("Backup berhasil disimpan")
             }.onFailure { err ->
                 showNotice("Backup gagal: ${err.message ?: "error"}")
+            }
+        }
+    }
+
+    val exportCsvLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("text/csv")
+    ) { uri ->
+        if (uri != null) {
+            runCatching {
+                val csvContent = CsvExporter.buildTransactionsCsv(
+                    transactions = core.getTransactions(10000L),
+                    wallets = core.getWallets(true),
+                    categories = core.getCategories("expense", true) + core.getCategories("income", true)
+                )
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
+                    writer.write(csvContent)
+                } ?: error("Tidak dapat membuka file tujuan")
+            }.onSuccess {
+                showNotice("Export CSV berhasil disimpan")
+            }.onFailure { err ->
+                showNotice("Export CSV gagal: ${err.message ?: "error"}")
             }
         }
     }
@@ -626,13 +677,65 @@ fun MainScreen(
                                     showNotice("Kategori $name berhasil dipulihkan")
                                 }
                             },
+                            onDeleteCategory = { id ->
+                                val name = archivedCategories.find { it.id == id }?.name ?: "kategori ini"
+                                pendingConfirm = ConfirmAction(
+                                    title = "Hapus Permanen?",
+                                    message = "Kategori $name akan dihapus permanen. Pastikan tidak ada transaksi yang masih menggunakannya.",
+                                    confirmLabel = "Hapus",
+                                    isDestructive = true
+                                ) {
+                                    runCatching {
+                                        core.deleteCategory(id)
+                                    }.onSuccess {
+                                        refreshKey++
+                                        showNotice("Kategori $name berhasil dihapus")
+                                    }.onFailure {
+                                        showNotice("Gagal menghapus $name (masih terhubung ke transaksi)")
+                                    }
+                                }
+                            },
                             onAddStorageClick = { showAddStorageDialog = true },
-                            onBackupClick = {
+                                                        onBackupClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
-                                backupLauncher.launch("tabungan_backup_$stamp.db")
+                                runCatching {
+                                    backupLauncher.launch("tabungan_backup_$stamp.db")
+                                }.onFailure { err ->
+                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
+                                }
+                            },
+                            onExportCsvClick = {
+                                val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
+                                runCatching {
+                                    exportCsvLauncher.launch("tabungan_transaksi_$stamp.csv")
+                                }.onFailure { err ->
+                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
+                                }
                             },
                             onRestoreClick = {
-                                restoreLauncher.launch(arrayOf("*/*"))
+                                runCatching {
+                                    restoreLauncher.launch(arrayOf("*/*"))
+                                }.onFailure { err ->
+                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
+                                }
+                            },
+                            isLockEnabled = isLockEnabled,
+                            isBiometricEnabled = isBiometricEnabled,
+                            onSetupPinClick = { showSetupPinDialog = true },
+                            onDisableLockClick = {
+                                AppLockManager.disableLock(context)
+                                isLockEnabled = false
+                                isBiometricEnabled = false
+                                showNotice("Kunci aplikasi dinonaktifkan")
+                            },
+                            onToggleBiometric = { enabled ->
+                                if (enabled && !AppLockManager.canUseBiometric(context)) {
+                                    showNotice("Biometrik tidak tersedia di perangkat ini")
+                                } else {
+                                    AppLockManager.setBiometricEnabled(context, enabled)
+                                    isBiometricEnabled = enabled
+                                    showNotice(if (enabled) "Biometrik diaktifkan" else "Biometrik dinonaktifkan")
+                                }
                             }
                         )
                     }
@@ -649,7 +752,18 @@ fun MainScreen(
         )
     }
 
-    // Pop-up Konfirmasi Khusus Aksi Destruktif (Hapus / Arsip / Pulihkan)
+    if (showSetupPinDialog) {
+        SetupPinDialog(
+            onDismiss = { showSetupPinDialog = false },
+            onPinSaved = { pin ->
+                AppLockManager.setPin(context, pin)
+                isLockEnabled = true
+                showSetupPinDialog = false
+                showNotice("PIN kunci aplikasi berhasil disimpan")
+            }
+        )
+    }
+
     pendingConfirm?.let { action ->
         AlertDialog(
             onDismissRequest = { pendingConfirm = null },

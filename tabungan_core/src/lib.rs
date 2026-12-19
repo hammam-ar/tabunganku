@@ -32,13 +32,13 @@ mod tests {
     fn test_wallets_crud() {
         let conn = init_db(":memory:").unwrap();
 
-        let cash_id = add_wallet(&conn, "Cash", 50_000).unwrap();
-        let digital_id = add_wallet(&conn, "Digital", 200_000).unwrap();
+        let cash_id = add_wallet(&conn, "Cash", "Cash", 50_000).unwrap();
+        let digital_id = add_wallet(&conn, "Digital", "E-Wallet", 200_000).unwrap();
 
         let active = get_wallets(&conn, false).unwrap();
         assert_eq!(active.len(), 2);
 
-        update_wallet(&conn, cash_id, "Dompet Tunai", 75_000).unwrap();
+        update_wallet(&conn, cash_id, "Dompet Tunai", "Cash", 75_000).unwrap();
         archive_wallet(&conn, digital_id).unwrap();
 
         let active_after = get_wallets(&conn, false).unwrap();
@@ -77,14 +77,14 @@ mod tests {
     fn test_transactions_and_balance() {
         let conn = init_db(":memory:").unwrap();
 
-        let cash_id = add_wallet(&conn, "Cash", 100_000).unwrap();
-        let digital_id = add_wallet(&conn, "Digital", 500_000).unwrap();
+        let cash_id = add_wallet(&conn, "Cash", "Cash", 100_000).unwrap();
+        let digital_id = add_wallet(&conn, "Digital", "E-Wallet", 500_000).unwrap();
         let gaji_id = add_category(&conn, "Gaji", "income").unwrap();
         let makan_id = add_category(&conn, "Makan", "expense").unwrap();
 
-        add_transaction(&conn, "income", 1_000_000, digital_id, None, Some(gaji_id), Some("Gaji"), 1700000100, 1700000100).unwrap();
-        add_transaction(&conn, "expense", 25_000, cash_id, None, Some(makan_id), Some("Nasi goreng"), 1700000200, 1700000200).unwrap();
-        add_transaction(&conn, "transfer", 200_000, digital_id, Some(cash_id), None, Some("Tarik tunai"), 1700000300, 1700000300).unwrap();
+        add_transaction(&conn, "income", 1_000_000, 0, digital_id, None, Some(gaji_id), Some("Gaji"), 1700000100, 1700000100).unwrap();
+        add_transaction(&conn, "expense", 25_000, 0, cash_id, None, Some(makan_id), Some("Nasi goreng"), 1700000200, 1700000200).unwrap();
+        add_transaction(&conn, "transfer", 200_000, 0, digital_id, Some(cash_id), None, Some("Tarik tunai"), 1700000300, 1700000300).unwrap();
 
         assert_eq!(get_wallet_balance(&conn, cash_id).unwrap(), 275_000);
         assert_eq!(get_wallet_balance(&conn, digital_id).unwrap(), 1_300_000);
@@ -94,11 +94,12 @@ mod tests {
         assert_eq!(list[0].kind, "transfer");
     }
 
+
     #[test]
     fn test_bills_pay_recurring() {
         let mut conn = init_db(":memory:").unwrap();
 
-        let digital_id = add_wallet(&conn, "Digital", 500_000).unwrap();
+        let digital_id = add_wallet(&conn, "Digital", "E-Wallet", 500_000).unwrap();
         let tagihan_cat = add_category(&conn, "Internet & Tagihan", "expense").unwrap();
 
         // Tambah tagihan berulang (WiFi 300.000)

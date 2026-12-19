@@ -62,3 +62,8 @@ pub fn unarchive_category(conn: &Connection, id: i64) -> Result<()> {
     )?;
     Ok(())
 }
+
+pub fn delete_category(conn: &Connection, id: i64) -> Result<()> {
+    conn.execute("DELETE FROM categories WHERE id = ?1", params![id])?;
+    Ok(())
+}

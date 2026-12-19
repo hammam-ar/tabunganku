@@ -11,6 +11,8 @@ import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.Backup
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.DarkMode
+import androidx.compose.material.icons.outlined.FileDownload
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.*
@@ -48,9 +50,16 @@ fun OtherTab(
     onAddCategory: () -> Unit,
     onArchiveCategory: (Long) -> Unit,
     onUnarchiveCategory: (Long) -> Unit,
+    onDeleteCategory: (Long) -> Unit,
     onAddStorageClick: () -> Unit,
     onBackupClick: () -> Unit,
-    onRestoreClick: () -> Unit
+    onRestoreClick: () -> Unit,
+    onExportCsvClick: () -> Unit,
+    isLockEnabled: Boolean,
+    isBiometricEnabled: Boolean,
+    onSetupPinClick: () -> Unit,
+    onDisableLockClick: () -> Unit,
+    onToggleBiometric: (Boolean) -> Unit
 ) {
     var showStorageSheet by remember { mutableStateOf(false) }
     var showCategorySheet by remember { mutableStateOf(false) }
@@ -190,7 +199,7 @@ fun OtherTab(
             }
         }
 
-        // 4. Arsip (Unarchive & Hapus Permanen Penyimpanan / Unarchive Kategori)
+        // 4. Arsip (Unarchive & Hapus Permanen Penyimpanan / Kategori)
         item {
             ElevatedCard(
                 modifier = Modifier
@@ -236,7 +245,79 @@ fun OtherTab(
             }
         }
 
-        // 5. Backup & Restore Data
+        // 5. Keamanan (Kunci Aplikasi PIN & Biometrik)
+        item {
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary
+                        )
+                        Text(
+                            text = "Keamanan",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Kunci Aplikasi (PIN)", style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                if (isLockEnabled) "Aktif" else "Nonaktif",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Switch(
+                            checked = isLockEnabled,
+                            onCheckedChange = { checked ->
+                                if (checked) onSetupPinClick() else onDisableLockClick()
+                            }
+                        )
+                    }
+                    if (isLockEnabled) {
+                        OutlinedButton(
+                            onClick = onSetupPinClick,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Ubah PIN")
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text("Gunakan Biometrik", style = MaterialTheme.typography.bodyMedium)
+                                Text(
+                                    "Sidik jari / wajah untuk membuka",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Switch(
+                                checked = isBiometricEnabled,
+                                onCheckedChange = onToggleBiometric
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Backup, Restore & Export CSV
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -259,7 +340,7 @@ fun OtherTab(
                         )
                     }
                     Text(
-                        text = "Simpan file database tabungan.db ke penyimpanan lokal atau Google Drive lewat file picker Android.",
+                        text = "Simpan file database tabungan.db ke penyimpanan lokal atau Google Drive, atau export transaksi ke CSV.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -288,6 +369,18 @@ fun OtherTab(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Restore")
                         }
+                    }
+                    OutlinedButton(
+                        onClick = onExportCsvClick,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FileDownload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Export Transaksi ke CSV")
                     }
                 }
             }
@@ -572,7 +665,7 @@ fun OtherTab(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Column {
+                                    Column(modifier = Modifier.weight(1f)) {
                                         Text(cat.name, style = MaterialTheme.typography.bodyLarge)
                                         Text(
                                             text = if (cat.kind == "income") "Pemasukan" else "Pengeluaran",
@@ -580,8 +673,22 @@ fun OtherTab(
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                     }
-                                    TextButton(onClick = { onUnarchiveCategory(cat.id) }) {
-                                        Text("Pulihkan")
+                                    Row {
+                                        TextButton(
+                                            onClick = { onUnarchiveCategory(cat.id) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) {
+                                            Text("Pulihkan")
+                                        }
+                                        TextButton(
+                                            onClick = { onDeleteCategory(cat.id) },
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                                        ) {
+                                            Text(
+                                                text = "Hapus",
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
                                     }
                                 }
                                 HorizontalDivider(

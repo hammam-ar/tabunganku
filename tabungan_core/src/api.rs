@@ -254,4 +254,13 @@ impl TabunganApp {
         wallets::delete_wallet(&conn, id)?;
         Ok(())
     }
+
+    pub fn delete_category(&self, id: i64) -> Result<(), AppError> {
+        let conn = self.conn.lock().map_err(|_| AppError::Database {
+            msg: "Lock failed".into(),
+        })?;
+        crate::categories::delete_category(&conn, id).map_err(|e| AppError::Database {
+            msg: e.to_string(),
+        })
+    }
 }

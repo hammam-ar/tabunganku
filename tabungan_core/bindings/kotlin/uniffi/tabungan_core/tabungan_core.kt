@@ -758,6 +758,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -796,6 +798,8 @@ internal interface UniffiLib : Library {
     fun uniffi_tabungan_core_fn_method_tabunganapp_archive_wallet(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tabungan_core_fn_method_tabunganapp_delete_bill(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_tabungan_core_fn_method_tabunganapp_delete_category(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_tabungan_core_fn_method_tabunganapp_delete_transaction(`ptr`: Pointer,`id`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -951,6 +955,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_tabungan_core_checksum_method_tabunganapp_delete_bill(
     ): Short
+    fun uniffi_tabungan_core_checksum_method_tabunganapp_delete_category(
+    ): Short
     fun uniffi_tabungan_core_checksum_method_tabunganapp_delete_transaction(
     ): Short
     fun uniffi_tabungan_core_checksum_method_tabunganapp_delete_wallet(
@@ -1017,6 +1023,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_delete_bill() != 17340.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_delete_category() != 10726.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_tabungan_core_checksum_method_tabunganapp_delete_transaction() != 26222.toShort()) {
@@ -1392,6 +1401,8 @@ public interface TabunganAppInterface {
     
     fun `deleteBill`(`id`: kotlin.Long)
     
+    fun `deleteCategory`(`id`: kotlin.Long)
+    
     fun `deleteTransaction`(`id`: kotlin.Long)
     
     fun `deleteWallet`(`id`: kotlin.Long)
@@ -1593,6 +1604,18 @@ open class TabunganApp: Disposable, AutoCloseable, TabunganAppInterface {
     callWithPointer {
     uniffiRustCallWithError(AppException) { _status ->
     UniffiLib.INSTANCE.uniffi_tabungan_core_fn_method_tabunganapp_delete_bill(
+        it, FfiConverterLong.lower(`id`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(AppException::class)override fun `deleteCategory`(`id`: kotlin.Long)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(AppException) { _status ->
+    UniffiLib.INSTANCE.uniffi_tabungan_core_fn_method_tabunganapp_delete_category(
         it, FfiConverterLong.lower(`id`),_status)
 }
     }
