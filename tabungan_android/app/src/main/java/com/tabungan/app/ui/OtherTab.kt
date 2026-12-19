@@ -54,7 +54,7 @@ fun OtherTab(
     onAddStorageClick: () -> Unit,
     onBackupClick: () -> Unit,
     onRestoreClick: () -> Unit,
-    onExportCsvClick: () -> Unit,
+    onExportClick: () -> Unit,
     isLockEnabled: Boolean,
     isBiometricEnabled: Boolean,
     onSetupPinClick: () -> Unit,
@@ -317,7 +317,7 @@ fun OtherTab(
             }
         }
 
-        // 6. Backup, Restore & Export CSV
+        // 6. Backup, Restore & Export Excel
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -340,7 +340,7 @@ fun OtherTab(
                         )
                     }
                     Text(
-                        text = "Simpan file database tabungan.db ke penyimpanan lokal atau Google Drive, atau export transaksi ke CSV.",
+                        text = "Simpan file database tabungan.db ke penyimpanan lokal atau Google Drive, atau export transaksi ke Excel (.xlsx).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -371,7 +371,7 @@ fun OtherTab(
                         }
                     }
                     OutlinedButton(
-                        onClick = onExportCsvClick,
+                        onClick = onExportClick,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(
@@ -380,7 +380,7 @@ fun OtherTab(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Export Transaksi ke CSV")
+                        Text("Export Transaksi ke Excel (.xlsx)")
                     }
                 }
             }

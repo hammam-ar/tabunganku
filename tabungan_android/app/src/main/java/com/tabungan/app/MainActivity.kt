@@ -302,23 +302,23 @@ fun MainScreen(
         }
     }
 
-    val exportCsvLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("text/csv")
+    val exportXlsxLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument(XlsxExporter.MIME_TYPE)
     ) { uri ->
         if (uri != null) {
             runCatching {
-                val csvContent = CsvExporter.buildTransactionsCsv(
+                val out = context.contentResolver.openOutputStream(uri)
+                    ?: error("Tidak dapat membuka file tujuan")
+                XlsxExporter.writeTransactions(
+                    out = out,
                     transactions = core.getTransactions(10000L),
                     wallets = core.getWallets(true),
                     categories = core.getCategories("expense", true) + core.getCategories("income", true)
                 )
-                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { writer ->
-                    writer.write(csvContent)
-                } ?: error("Tidak dapat membuka file tujuan")
             }.onSuccess {
-                showNotice("Export CSV berhasil disimpan")
+                showNotice("Export Excel berhasil disimpan")
             }.onFailure { err ->
-                showNotice("Export CSV gagal: ${err.message ?: "error"}")
+                showNotice("Export Excel gagal: ${err.message ?: "error"}")
             }
         }
     }
@@ -696,7 +696,7 @@ fun MainScreen(
                                 }
                             },
                             onAddStorageClick = { showAddStorageDialog = true },
-                                                        onBackupClick = {
+                            onBackupClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
                                 runCatching {
                                     backupLauncher.launch("tabungan_backup_$stamp.db")
@@ -704,10 +704,10 @@ fun MainScreen(
                                     showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
                                 }
                             },
-                            onExportCsvClick = {
+                            onExportClick = {
                                 val stamp = SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(Date())
                                 runCatching {
-                                    exportCsvLauncher.launch("tabungan_transaksi_$stamp.csv")
+                                    exportXlsxLauncher.launch("tabungan_transaksi_$stamp.xlsx")
                                 }.onFailure { err ->
                                     showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
                                 }
