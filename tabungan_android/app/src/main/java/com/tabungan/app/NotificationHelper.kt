@@ -11,6 +11,8 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
+import com.tabungan.app.ui.AppLanguage
+import com.tabungan.app.ui.localized
 
 object NotificationHelper {
     private const val CHANNEL_ID = "tabungan_bills_channel"
@@ -19,12 +21,18 @@ object NotificationHelper {
 
     fun createChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val savedLanguage = context
+                .getSharedPreferences("tabungan_prefs", Context.MODE_PRIVATE)
+                .getString("app_language", AppLanguage.INDONESIAN.name)
+            val language = runCatching {
+                AppLanguage.valueOf(savedLanguage ?: AppLanguage.INDONESIAN.name)
+            }.getOrDefault(AppLanguage.INDONESIAN)
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                CHANNEL_NAME,
+                localized(CHANNEL_NAME, language),
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
-                description = CHANNEL_DESC
+                description = localized(CHANNEL_DESC, language)
             }
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
             manager.createNotificationChannel(channel)

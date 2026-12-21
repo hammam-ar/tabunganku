@@ -44,14 +44,14 @@ import java.util.Locale
 
 const val AUTO_DEBIT_TAG = "[AUTO]"
 
-fun formatRupiah(amount: Long): String {
-    val formatter = NumberFormat.getCurrencyInstance(Locale("in", "ID"))
+fun formatRupiah(amount: Long, locale: Locale = currentAppLocale()): String {
+    val formatter = NumberFormat.getCurrencyInstance(locale)
     formatter.maximumFractionDigits = 0
     return formatter.format(amount)
 }
 
 fun formatDate(epochSeconds: Long): String {
-    val sdf = SimpleDateFormat("dd MMM yyyy", Locale("in", "ID"))
+    val sdf = SimpleDateFormat("dd MMM yyyy", currentAppLocale())
     return sdf.format(Date(epochSeconds * 1000L))
 }
 
@@ -65,21 +65,21 @@ fun AddWalletDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah Dompet") },
+        title = { Text("Tambah Dompet".localized()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama Dompet") },
-                    placeholder = { Text("Misal: BCA, Jago, GoPay, Cash") },
+                    label = { Text("Nama Dompet".localized()) },
+                    placeholder = { Text("Misal: BCA, Jago, GoPay, Cash".localized()) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
                 OutlinedTextField(
                     value = balanceText,
                     onValueChange = { balanceText = it.filter { c -> c.isDigit() } },
-                    label = { Text("Saldo Awal (Rp)") },
+                    label = { Text("Saldo Awal (Rp)".localized()) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -96,11 +96,11 @@ fun AddWalletDialog(
                 },
                 enabled = name.trim().isNotEmpty()
             ) {
-                Text("Simpan")
+                Text("Simpan".localized())
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(onClick = onDismiss) { Text("Batal".localized()) }
         }
     )
 }
@@ -203,7 +203,7 @@ fun AddTransactionDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (initialTx == null) "Catat Transaksi" else "Edit Transaksi",
+                text = if (initialTx == null) "Catat Transaksi".localized() else "Edit Transaksi".localized(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -212,24 +212,24 @@ fun AddTransactionDialog(
                 FilterChip(
                     selected = kind == "expense",
                     onClick = { kind = "expense" },
-                    label = { Text("Keluar") }
+                    label = { Text("Keluar".localized()) }
                 )
                 FilterChip(
                     selected = kind == "income",
                     onClick = { kind = "income" },
-                    label = { Text("Masuk") }
+                    label = { Text("Masuk".localized()) }
                 )
                 FilterChip(
                     selected = kind == "transfer",
                     onClick = { kind = "transfer" },
-                    label = { Text("Transfer") }
+                    label = { Text("Transfer".localized()) }
                 )
             }
 
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it.filter { c -> c.isDigit() } },
-                label = { Text("Nominal (Rp)") },
+                label = { Text("Nominal (Rp)".localized()) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -243,7 +243,7 @@ fun AddTransactionDialog(
                     value = selectedWallet?.name ?: "Pilih Dompet",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text(if (kind == "transfer") "Dari Dompet" else "Dompet") },
+                    label = { Text(if (kind == "transfer") "Dari Dompet".localized() else "Dompet".localized()) },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = walletExpanded)
                     },
@@ -280,7 +280,7 @@ fun AddTransactionDialog(
                         value = selectedToWallet?.name ?: "Pilih Tujuan",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Ke Dompet") },
+                        label = { Text("Ke Dompet".localized()) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = toWalletExpanded)
                         },
@@ -307,7 +307,7 @@ fun AddTransactionDialog(
                 OutlinedTextField(
                     value = adminFeeText,
                     onValueChange = { adminFeeText = it.filter { c -> c.isDigit() } },
-                    label = { Text("Biaya Admin (opsional, Rp)") },
+                    label = { Text("Biaya Admin (opsional, Rp)".localized()) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -321,7 +321,7 @@ fun AddTransactionDialog(
                         value = selectedCategory?.name ?: "Tanpa Kategori",
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Kategori") },
+                        label = { Text("Kategori".localized()) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded)
                         },
@@ -343,7 +343,7 @@ fun AddTransactionDialog(
                             )
                         }
                         DropdownMenuItem(
-                            text = { Text("Tanpa Kategori") },
+                            text = { Text("Tanpa Kategori".localized()) },
                             onClick = {
                                 selectedCategory = null
                                 categoryExpanded = false
@@ -357,13 +357,13 @@ fun AddTransactionDialog(
                 onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Tanggal: ${formatDate(txDateMillis / 1000L)}")
+                Text("Tanggal: ${formatDate(txDateMillis / 1000L)}".localized())
             }
 
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text("Catatan (opsional)") },
+                label = { Text("Catatan (opsional)".localized()) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -378,7 +378,7 @@ fun AddTransactionDialog(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Batal")
+                    Text("Batal".localized())
                 }
                 Button(
                     onClick = {
@@ -402,7 +402,7 @@ fun AddTransactionDialog(
                     enabled = valid,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (initialTx == null) "Simpan" else "Perbarui")
+                    Text(if (initialTx == null) "Simpan".localized() else "Perbarui".localized())
                 }
             }
         }
@@ -418,10 +418,10 @@ fun AddTransactionDialog(
                         datePickerState.selectedDateMillis?.let { txDateMillis = it }
                         showDatePicker = false
                     }
-                ) { Text("OK") }
+                ) { Text("OK".localized()) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal".localized()) }
             }
         ) {
             DatePicker(state = datePickerState)
@@ -492,7 +492,7 @@ fun AddBillDialog(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (initialBill == null) "Tambah Tagihan" else "Edit Tagihan",
+                text = if (initialBill == null) "Tambah Tagihan".localized() else "Edit Tagihan".localized(),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold
             )
@@ -500,15 +500,15 @@ fun AddBillDialog(
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
-                label = { Text("Nama Tagihan") },
-                placeholder = { Text("Misal: Biaya Admin BRI, Listrik") },
+                label = { Text("Nama Tagihan".localized()) },
+                placeholder = { Text("Misal: Biaya Admin BRI, Listrik".localized()) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
             OutlinedTextField(
                 value = amountText,
                 onValueChange = { amountText = it.filter { c -> c.isDigit() } },
-                label = { Text("Nominal (Rp)") },
+                label = { Text("Nominal (Rp)".localized()) },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -522,7 +522,7 @@ fun AddBillDialog(
                     value = selectedWallet?.name ?: "Pilih Dompet",
                     onValueChange = {},
                     readOnly = true,
-                    label = { Text("Dompet Pembayaran") },
+                    label = { Text("Dompet Pembayaran".localized()) },
                     trailingIcon = {
                         ExposedDropdownMenuDefaults.TrailingIcon(expanded = walletExpanded)
                     },
@@ -550,7 +550,7 @@ fun AddBillDialog(
                 onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Text("Jatuh Tempo: ${formatDate(dueDateMillis / 1000L)}")
+                Text("Jatuh Tempo: ${formatDate(dueDateMillis / 1000L)}".localized())
             }
 
             Row(
@@ -558,7 +558,7 @@ fun AddBillDialog(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text("Berulang bulanan", style = MaterialTheme.typography.bodyMedium)
+                Text("Berulang bulanan".localized(), style = MaterialTheme.typography.bodyMedium)
                 Switch(
                     checked = isRecurring,
                     onCheckedChange = { isRecurring = it }
@@ -571,9 +571,9 @@ fun AddBillDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Otomatis potong saldo", style = MaterialTheme.typography.bodyMedium)
+                    Text("Otomatis potong saldo".localized(), style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Langsung terpotong saat jatuh tempo",
+                        "Langsung terpotong saat jatuh tempo".localized(),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -587,7 +587,7 @@ fun AddBillDialog(
             OutlinedTextField(
                 value = note,
                 onValueChange = { note = it },
-                label = { Text("Catatan (opsional)") },
+                label = { Text("Catatan (opsional)".localized()) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
             )
@@ -602,7 +602,7 @@ fun AddBillDialog(
                     onClick = onDismiss,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Batal")
+                    Text("Batal".localized())
                 }
                 Button(
                     onClick = {
@@ -625,7 +625,7 @@ fun AddBillDialog(
                     enabled = name.trim().isNotEmpty() && amount > 0L,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(if (initialBill == null) "Simpan" else "Perbarui")
+                    Text(if (initialBill == null) "Simpan".localized() else "Perbarui".localized())
                 }
             }
         }
@@ -641,10 +641,10 @@ fun AddBillDialog(
                         datePickerState.selectedDateMillis?.let { dueDateMillis = it }
                         showDatePicker = false
                     }
-                ) { Text("OK") }
+                ) { Text("OK".localized()) }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text("Batal") }
+                TextButton(onClick = { showDatePicker = false }) { Text("Batal".localized()) }
             }
         ) {
             DatePicker(state = datePickerState)
@@ -675,14 +675,14 @@ fun PayBillDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Bayar ${bill.name}") },
+        title = { Text("Bayar ${bill.name}".localized()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Nominal: ${formatRupiah(bill.amount)}", fontWeight = FontWeight.SemiBold)
-                Text("Pilih dompet pembayaran:", style = MaterialTheme.typography.bodySmall)
+                Text("Nominal: ${formatRupiah(bill.amount)}".localized(), fontWeight = FontWeight.SemiBold)
+                Text("Pilih dompet pembayaran:".localized(), style = MaterialTheme.typography.bodySmall)
                 if (payableWallets.isEmpty()) {
                     Text(
-                        "Tidak ada dompet non-investasi yang tersedia.",
+                        "Tidak ada dompet non-investasi yang tersedia.".localized(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error
                     )
@@ -704,7 +704,7 @@ fun PayBillDialog(
                             Column {
                                 Text(w.name, style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "Saldo: ${formatRupiah(saldo)}",
+                                    "Saldo: ${formatRupiah(saldo)}".localized(),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (saldo < bill.amount) {
                                         MaterialTheme.colorScheme.error
@@ -723,11 +723,11 @@ fun PayBillDialog(
                 onClick = { onConfirm(selectedWalletId) },
                 enabled = selectedWalletId != -1L
             ) {
-                Text("Bayar Sekarang")
+                Text("Bayar Sekarang".localized())
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(onClick = onDismiss) { Text("Batal".localized()) }
         }
     )
 }
@@ -742,25 +742,25 @@ fun AddCategoryDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah Kategori") },
+        title = { Text("Tambah Kategori".localized()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = kind == "expense",
                         onClick = { kind = "expense" },
-                        label = { Text("Pengeluaran") }
+                        label = { Text("Pengeluaran".localized()) }
                     )
                     FilterChip(
                         selected = kind == "income",
                         onClick = { kind = "income" },
-                        label = { Text("Pemasukan") }
+                        label = { Text("Pemasukan".localized()) }
                     )
                 }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nama Kategori") },
+                    label = { Text("Nama Kategori".localized()) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -774,11 +774,11 @@ fun AddCategoryDialog(
                 },
                 enabled = name.trim().isNotEmpty()
             ) {
-                Text("Simpan")
+                Text("Simpan".localized())
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(onClick = onDismiss) { Text("Batal".localized()) }
         }
     )
 }
@@ -865,7 +865,7 @@ fun ExpandingBottomBar(
                 ) {
                     Icon(
                         imageVector = if (isSelected) item.selectedIcon else item.unselectedIcon,
-                        contentDescription = item.label,
+                        contentDescription = item.label.localized(),
                         tint = contentColor,
                         modifier = Modifier.size(22.dp)
                     )
@@ -877,7 +877,7 @@ fun ExpandingBottomBar(
                         Row {
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = item.label,
+                                text = item.label.localized(),
                                 color = contentColor,
                                 style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,

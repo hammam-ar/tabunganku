@@ -65,7 +65,7 @@ fun AssetTab(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = "Total Saldo (Kas & Bank)",
+                        text = "Total Saldo (Kas & Bank)".localized(),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
@@ -88,7 +88,7 @@ fun AssetTab(
                     ) {
                         Column {
                             Text(
-                                text = "Saldo Investasi",
+                                text = "Saldo Investasi".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -101,7 +101,7 @@ fun AssetTab(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "Total Keseluruhan",
+                                text = "Total Keseluruhan".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -120,7 +120,7 @@ fun AssetTab(
         if (liquidWallets.isNotEmpty()) {
             item {
                 Text(
-                    text = "Kas, Bank & E-Wallet",
+                    text = "Kas, Bank & E-Wallet".localized(),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -141,7 +141,7 @@ fun AssetTab(
         if (investmentWallets.isNotEmpty()) {
             item {
                 Text(
-                    text = "Investasi",
+                    text = "Investasi".localized(),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -195,7 +195,7 @@ private fun WalletRowCard(
             }
             if (canArchive) {
                 TextButton(onClick = onArchive) {
-                    Text("Arsip", color = MaterialTheme.colorScheme.error)
+                    Text("Arsip".localized(), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -236,11 +236,11 @@ fun AssetDetailScreen(
     }
 
     val currentOffset = pagerState.currentPage - ASSET_INITIAL_PAGE
-    val headerLabel = remember(mode, currentOffset) {
+    val headerLabel = remember(mode, currentOffset, AppLanguageState.current) {
         val cal = baseCal.clone() as Calendar
         if (mode == AssetDetailMode.DAILY) {
             cal.add(Calendar.MONTH, currentOffset)
-            SimpleDateFormat("MMMM yyyy", Locale("in", "ID")).format(cal.time)
+            SimpleDateFormat("MMMM yyyy", currentAppLocale()).format(cal.time)
         } else {
             cal.add(Calendar.YEAR, currentOffset)
             cal.get(Calendar.YEAR).toString()
@@ -255,7 +255,7 @@ fun AssetDetailScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali"
+                            contentDescription = "Kembali".localized()
                         )
                     }
                 }
@@ -279,12 +279,12 @@ fun AssetDetailScreen(
                     FilterChip(
                         selected = mode == AssetDetailMode.DAILY,
                         onClick = { mode = AssetDetailMode.DAILY },
-                        label = { Text("Harian", style = MaterialTheme.typography.labelMedium) }
+                        label = { Text("Harian".localized(), style = MaterialTheme.typography.labelMedium) }
                     )
                     FilterChip(
                         selected = mode == AssetDetailMode.MONTHLY,
                         onClick = { mode = AssetDetailMode.MONTHLY },
-                        label = { Text("Bulanan", style = MaterialTheme.typography.labelMedium) }
+                        label = { Text("Bulanan".localized(), style = MaterialTheme.typography.labelMedium) }
                     )
                 }
 
@@ -296,7 +296,7 @@ fun AssetDetailScreen(
                             }
                         },
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                    ) { Text("‹", style = MaterialTheme.typography.titleLarge) }
+                    ) { Text("‹".localized(), style = MaterialTheme.typography.titleLarge) }
                     Text(
                         text = headerLabel,
                         style = MaterialTheme.typography.labelLarge,
@@ -309,7 +309,7 @@ fun AssetDetailScreen(
                             }
                         },
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                    ) { Text("›", style = MaterialTheme.typography.titleLarge) }
+                    ) { Text("›".localized(), style = MaterialTheme.typography.titleLarge) }
                 }
             }
 
@@ -370,10 +370,10 @@ fun AssetDetailScreen(
                                 .padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            SummaryStat("Masuk", incomeTotal, Color(0xFF4CAF50), Modifier.weight(1f))
-                            SummaryStat("Keluar", expenseTotal, Color(0xFFEF5350), Modifier.weight(1f))
-                            SummaryStat("Total", periodNet, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                            SummaryStat("Akumulasi", currentBalance, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                            SummaryStat("Masuk".localized(), incomeTotal, Color(0xFF4CAF50), Modifier.weight(1f))
+                            SummaryStat("Keluar".localized(), expenseTotal, Color(0xFFEF5350), Modifier.weight(1f))
+                            SummaryStat("Total".localized(), periodNet, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            SummaryStat("Akumulasi".localized(), currentBalance, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                         }
                     }
 
@@ -386,7 +386,7 @@ fun AssetDetailScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Belum ada transaksi di periode ini.",
+                                text = "Belum ada transaksi di periode ini.".localized(),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -445,13 +445,13 @@ fun AssetDetailScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = subtitle,
+                                                text = subtitle.localized(),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         Text(
-                                            text = "$sign${formatRupiah(tx.amount)}",
+                                            text = "$sign${formatRupiah(tx.amount)}".localized(),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = amtColor
@@ -464,7 +464,9 @@ fun AssetDetailScreen(
                             }
                         }
                     } else {
-                        val monthFormat = remember { SimpleDateFormat("MMMM", Locale("in", "ID")) }
+                        val monthFormat = remember(AppLanguageState.current) {
+                            SimpleDateFormat("MMMM", currentAppLocale())
+                        }
                         val summaries = remember(periodTx, wallet.id) {
                             (0..11).map { monthIndex ->
                                 val inMonth = periodTx.filter { tx ->
@@ -514,12 +516,12 @@ fun AssetDetailScreen(
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text(
-                                            text = "+${formatRupiah(inc)}",
+                                            text = "+${formatRupiah(inc)}".localized(),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFF4CAF50)
                                         )
                                         Text(
-                                            text = "-${formatRupiah(exp)}",
+                                            text = "-${formatRupiah(exp)}".localized(),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFFEF5350)
                                         )

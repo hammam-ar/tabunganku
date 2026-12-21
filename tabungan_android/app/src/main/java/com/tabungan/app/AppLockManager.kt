@@ -5,6 +5,7 @@ import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
+import com.tabungan.app.ui.localized
 import java.security.MessageDigest
 
 object AppLockManager {
@@ -58,7 +59,7 @@ object AppLockManager {
     fun showBiometricPrompt(
         activity: FragmentActivity,
         title: String = "Buka Kunci Tabungan",
-        subtitle: String = "Gunakan sidik jari atau wajah untuk masuk",
+        subtitle: String = "Gunakan sidik jari untuk masuk",
         onSuccess: () -> Unit,
         onError: (String) -> Unit
     ) {
@@ -80,9 +81,9 @@ object AppLockManager {
         )
 
         val info = BiometricPrompt.PromptInfo.Builder()
-            .setTitle(title)
-            .setSubtitle(subtitle)
-            .setNegativeButtonText("Gunakan PIN")
+            .setTitle(title.localized())
+            .setSubtitle(subtitle.localized())
+            .setNegativeButtonText("Gunakan PIN".localized())
             .build()
 
         prompt.authenticate(info)

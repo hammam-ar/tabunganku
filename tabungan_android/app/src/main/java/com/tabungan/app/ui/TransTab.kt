@@ -119,13 +119,13 @@ fun TransTab(
             FilterChip(
                 selected = viewMode == TransViewMode.DAILY,
                 onClick = { viewMode = TransViewMode.DAILY },
-                label = { Text("Harian") },
+                label = { Text("Harian".localized()) },
                 modifier = Modifier.weight(1f)
             )
             FilterChip(
                 selected = viewMode == TransViewMode.MONTHLY,
                 onClick = { viewMode = TransViewMode.MONTHLY },
-                label = { Text("Bulanan") },
+                label = { Text("Bulanan".localized()) },
                 modifier = Modifier.weight(1f)
             )
             if (viewMode == TransViewMode.DAILY) {
@@ -133,7 +133,7 @@ fun TransTab(
                     IconButton(onClick = { showFilterMenu = true }) {
                         Icon(
                             imageVector = Icons.Outlined.FilterList,
-                            contentDescription = "Filter transaksi",
+                            contentDescription = "Filter transaksi".localized(),
                             tint = if (filterKind != "all") {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -147,7 +147,7 @@ fun TransTab(
                     ) {
                         filterOptions.forEach { (key, label) ->
                             DropdownMenuItem(
-                                text = { Text(label) },
+                                text = { Text(label.localized()) },
                                 trailingIcon = if (filterKind == key) {
                                     {
                                         Icon(
@@ -179,7 +179,7 @@ fun TransTab(
                 ) {
                     Icon(
                         imageVector = if (isSearchExpanded) Icons.Outlined.Close else Icons.Outlined.Search,
-                        contentDescription = if (isSearchExpanded) "Tutup pencarian" else "Cari transaksi",
+                        contentDescription = if (isSearchExpanded) "Tutup pencarian".localized() else "Cari transaksi".localized(),
                         tint = if (searchQuery.isNotEmpty() || isSearchExpanded) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -195,12 +195,12 @@ fun TransTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Cari catatan, dompet, kategori...") },
+                placeholder = { Text("Cari catatan, dompet, kategori...".localized()) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Hapus teks pencarian")
+                            Icon(Icons.Outlined.Close, contentDescription = "Hapus teks pencarian".localized())
                         }
                     }
                 },
@@ -213,11 +213,11 @@ fun TransTab(
         }
 
         val currentOffset = pagerState.currentPage - INITIAL_PAGE
-        val headerLabel = remember(viewMode, currentOffset) {
+        val headerLabel = remember(viewMode, currentOffset, AppLanguageState.current) {
             val cal = baseCal.clone() as Calendar
             if (viewMode == TransViewMode.DAILY) {
                 cal.add(Calendar.MONTH, currentOffset)
-                SimpleDateFormat("MMMM yyyy", Locale("in", "ID")).format(cal.time)
+                SimpleDateFormat("MMMM yyyy", currentAppLocale()).format(cal.time)
             } else {
                 cal.add(Calendar.YEAR, currentOffset)
                 cal.get(Calendar.YEAR).toString()
@@ -233,7 +233,7 @@ fun TransTab(
         ) {
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-            }) { Text("‹", style = MaterialTheme.typography.headlineSmall) }
+            }) { Text("‹".localized(), style = MaterialTheme.typography.headlineSmall) }
 
             Text(
                 text = headerLabel,
@@ -243,7 +243,7 @@ fun TransTab(
 
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-            }) { Text("›", style = MaterialTheme.typography.headlineSmall) }
+            }) { Text("›".localized(), style = MaterialTheme.typography.headlineSmall) }
         }
 
         HorizontalPager(
@@ -350,14 +350,14 @@ private fun DailyTransList(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (dayIncome > 0L) {
                             Text(
-                                "+${formatRupiah(dayIncome)}",
+                                "+${formatRupiah(dayIncome)}".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4CAF50)
                             )
                         }
                         if (dayExpense > 0L) {
                             Text(
-                                "-${formatRupiah(dayExpense)}",
+                                "-${formatRupiah(dayExpense)}".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFEF5350)
                             )
@@ -419,7 +419,7 @@ private fun DailyTransList(
                             )
                         }
                         Text(
-                            "$sign${formatRupiah(tx.amount)}",
+                            "$sign${formatRupiah(tx.amount)}".localized(),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = color,
@@ -462,43 +462,43 @@ private fun TransactionDetailDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Detail Transaksi") },
+        title = { Text("Detail Transaksi".localized()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "$sign${formatRupiah(tx.amount)}",
+                    text = "$sign${formatRupiah(tx.amount)}".localized(),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = kindColor
                 )
                 HorizontalDivider()
-                DetailRow("Jenis", kindLabel)
-                DetailRow("Tanggal", formatDate(tx.transactionDate))
-                DetailRow(if (tx.kind == "transfer") "Dari Dompet" else "Dompet", walletName)
+                DetailRow("Jenis".localized(), kindLabel.localized())
+                DetailRow("Tanggal".localized(), formatDate(tx.transactionDate))
+                DetailRow(if (tx.kind == "transfer") "Dari Dompet".localized() else "Dompet".localized(), walletName)
                 if (toWalletName != null) {
-                    DetailRow("Ke Dompet", toWalletName)
+                    DetailRow("Ke Dompet".localized(), toWalletName)
                     if (tx.kind == "transfer" && tx.adminFee > 0L) {
-                        DetailRow("Biaya Admin", formatRupiah(tx.adminFee))
+                        DetailRow("Biaya Admin".localized(), formatRupiah(tx.adminFee))
                     }
                 } else {
-                    DetailRow("Kategori", catName)
+                    DetailRow("Kategori".localized(), catName)
                 }
-                DetailRow("Catatan", tx.note?.takeIf { it.isNotBlank() } ?: "-")
+                DetailRow("Catatan".localized(), tx.note?.takeIf { it.isNotBlank() } ?: "-")
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onEdit) {
-                    Text("Edit")
+                    Text("Edit".localized())
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Tutup")
+                    Text("Tutup".localized())
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDelete) {
-                Text("Hapus", color = MaterialTheme.colorScheme.error)
+                Text("Hapus".localized(), color = MaterialTheme.colorScheme.error)
             }
         }
     )
@@ -511,7 +511,7 @@ private fun DetailRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = label,
+            text = label.localized(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -525,7 +525,9 @@ private fun DetailRow(label: String, value: String) {
 
 @Composable
 private fun MonthlySummaryList(transactions: List<Transaction>) {
-    val monthFormat = remember { SimpleDateFormat("MMMM", Locale("in", "ID")) }
+    val monthFormat = remember(AppLanguageState.current) {
+        SimpleDateFormat("MMMM", currentAppLocale())
+    }
 
     val summaries = remember(transactions) {
         (0..11).mapNotNull { monthIndex ->
@@ -546,7 +548,7 @@ private fun MonthlySummaryList(transactions: List<Transaction>) {
     if (summaries.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                "Belum ada transaksi di tahun ini.",
+                "Belum ada transaksi di tahun ini.".localized(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -578,12 +580,12 @@ private fun MonthlySummaryList(transactions: List<Transaction>) {
                     Column(horizontalAlignment = Alignment.End) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                "+${formatRupiah(income)}",
+                                "+${formatRupiah(income)}".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4CAF50)
                             )
                             Text(
-                                "-${formatRupiah(expense)}",
+                                "-${formatRupiah(expense)}".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFEF5350)
                             )

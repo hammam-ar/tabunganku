@@ -97,7 +97,7 @@ fun StatsTab(
                     onClick = { periodMenuExpanded = true },
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
-                    Text(period.label)
+                    Text(period.label.localized())
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
@@ -111,7 +111,7 @@ fun StatsTab(
                 ) {
                     StatsPeriod.entries.forEach { item ->
                         DropdownMenuItem(
-                            text = { Text(item.label) },
+                            text = { Text(item.label.localized()) },
                             onClick = {
                                 period = item
                                 periodMenuExpanded = false
@@ -140,7 +140,7 @@ fun StatsTab(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Pengeluaran", maxLines = 1)
+                        Text("Pengeluaran".localized(), maxLines = 1)
                     }
                 },
                 modifier = Modifier.weight(1f)
@@ -153,7 +153,7 @@ fun StatsTab(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Pemasukan", maxLines = 1)
+                        Text("Pemasukan".localized(), maxLines = 1)
                     }
                 },
                 modifier = Modifier.weight(1f)
@@ -162,7 +162,7 @@ fun StatsTab(
 
         // Header navigasi periode (minggu / bulan / tahun)
         val currentOffset = pagerState.currentPage - STATS_INITIAL_PAGE
-        val headerLabel = remember(period, currentOffset) {
+        val headerLabel = remember(period, currentOffset, AppLanguageState.current) {
             val cal = baseCal.clone() as Calendar
             when (period) {
                 StatsPeriod.WEEKLY -> {
@@ -171,14 +171,14 @@ fun StatsTab(
                     val start = cal.time
                     cal.add(Calendar.DAY_OF_YEAR, 6)
                     val end = cal.time
-                    val fmt = SimpleDateFormat("dd MMM", Locale("in", "ID"))
-                    val yearFmt = SimpleDateFormat("yyyy", Locale("in", "ID"))
+                    val fmt = SimpleDateFormat("dd MMM", currentAppLocale())
+                    val yearFmt = SimpleDateFormat("yyyy", currentAppLocale())
                     "${fmt.format(start)} - ${fmt.format(end)} ${yearFmt.format(end)}"
                 }
                 StatsPeriod.MONTHLY -> {
                     cal.set(Calendar.DAY_OF_MONTH, 1)
                     cal.add(Calendar.MONTH, currentOffset)
-                    SimpleDateFormat("MMMM yyyy", Locale("in", "ID")).format(cal.time)
+                    SimpleDateFormat("MMMM yyyy", currentAppLocale()).format(cal.time)
                 }
                 StatsPeriod.YEARLY -> {
                     cal.add(Calendar.YEAR, currentOffset)
@@ -196,7 +196,7 @@ fun StatsTab(
         ) {
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-            }) { Text("‹", style = MaterialTheme.typography.headlineSmall) }
+            }) { Text("‹".localized(), style = MaterialTheme.typography.headlineSmall) }
 
             Text(
                 text = headerLabel,
@@ -206,7 +206,7 @@ fun StatsTab(
 
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-            }) { Text("›", style = MaterialTheme.typography.headlineSmall) }
+            }) { Text("›".localized(), style = MaterialTheme.typography.headlineSmall) }
         }
 
         // Pager isi statistik
@@ -252,7 +252,7 @@ fun StatsTab(
                 else {
                     filtered.groupBy { it.categoryId }
                         .map { (catId, txs) ->
-                            val name = catId?.let { id -> categories.find { it.id == id }?.name } ?: "Lainnya"
+                            val name = catId?.let { id -> categories.find { it.id == id }?.name } ?: "Lainnya".localized()
                             val amount = txs.sumOf { it.amount }
                             name to amount
                         }
@@ -275,9 +275,9 @@ fun StatsTab(
                 ) {
                     Text(
                         text = if (selectedKind == "expense") {
-                            "Belum ada pengeluaran di periode ini."
+                            "Belum ada pengeluaran di periode ini.".localized()
                         } else {
-                            "Belum ada pemasukan di periode ini."
+                            "Belum ada pemasukan di periode ini.".localized()
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -305,7 +305,7 @@ fun StatsTab(
                             )
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = if (selectedKind == "expense") "Pengeluaran" else "Pemasukan",
+                                    text = if (selectedKind == "expense") "Pengeluaran".localized() else "Pemasukan".localized(),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -341,7 +341,7 @@ fun StatsTab(
                                     modifier = Modifier.weight(1f)
                                 )
                                 Text(
-                                    text = String.format("%.1f%%", stat.percentage),
+                                    text = String.format(currentAppLocale(), "%.1f%%", stat.percentage),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )

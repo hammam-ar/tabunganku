@@ -60,13 +60,13 @@ fun AppLockScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Aplikasi Terkunci",
+                text = "Aplikasi Terkunci".localized(),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Masukkan PIN 6 digit untuk melanjutkan",
+                text = "Masukkan PIN 6 digit untuk melanjutkan".localized(),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -88,12 +88,12 @@ fun AppLockScreen(
                         }
                     }
                 },
-                label = { Text("PIN (6 digit)") },
+                label = { Text("PIN (6 digit)".localized()) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 singleLine = true,
                 isError = errorText != null,
-                supportingText = errorText?.let { msg -> { Text(msg) } },
+                supportingText = errorText?.let { msg -> { Text(msg.localized()) } },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -105,7 +105,7 @@ fun AppLockScreen(
                 ) {
                     Icon(Icons.Outlined.Fingerprint, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Gunakan Biometrik")
+                    Text("Gunakan Biometrik".localized())
                 }
             }
         }
@@ -123,7 +123,7 @@ fun SetupPinDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Atur PIN (6 Digit)") },
+        title = { Text("Atur PIN (6 Digit)".localized()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -134,7 +134,7 @@ fun SetupPinDialog(
                             error = null
                         }
                     },
-                    label = { Text("PIN Baru") },
+                    label = { Text("PIN Baru".localized()) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
@@ -148,12 +148,12 @@ fun SetupPinDialog(
                             error = null
                         }
                     },
-                    label = { Text("Ulangi PIN") },
+                    label = { Text("Ulangi PIN".localized()) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                     isError = error != null,
-                    supportingText = error?.let { msg -> { Text(msg) } },
+                    supportingText = error?.let { msg -> { Text(msg.localized()) } },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -168,11 +168,11 @@ fun SetupPinDialog(
                     }
                 }
             ) {
-                Text("Simpan PIN")
+                Text("Simpan PIN".localized())
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
+            TextButton(onClick = onDismiss) { Text("Batal".localized()) }
         }
     )
 }

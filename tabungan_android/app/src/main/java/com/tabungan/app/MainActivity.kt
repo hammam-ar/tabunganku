@@ -85,9 +85,15 @@ class MainActivity : FragmentActivity() {
         val savedThemeName = prefs.getString("theme_mode", ThemeMode.SYSTEM.name)
         val initialTheme = runCatching { ThemeMode.valueOf(savedThemeName ?: ThemeMode.SYSTEM.name) }
             .getOrDefault(ThemeMode.SYSTEM)
+        val savedLanguageName = prefs.getString("app_language", AppLanguage.INDONESIAN.name)
+        val initialLanguage = runCatching {
+            AppLanguage.valueOf(savedLanguageName ?: AppLanguage.INDONESIAN.name)
+        }.getOrDefault(AppLanguage.INDONESIAN)
+        AppLanguageState.current = initialLanguage
 
         setContent {
             var themeMode by remember { mutableStateOf(initialTheme) }
+            var appLanguage by remember { mutableStateOf(initialLanguage) }
             var isUnlocked by remember { mutableStateOf(!AppLockManager.isLockEnabled(this)) }
 
             val useDarkTheme = when (themeMode) {
@@ -105,9 +111,16 @@ class MainActivity : FragmentActivity() {
                     MainScreen(
                         core = core,
                         themeMode = themeMode,
+                        appLanguage = appLanguage,
                         onThemeModeChange = { mode ->
                             themeMode = mode
                             prefs.edit().putString("theme_mode", mode.name).apply()
+                        },
+                        onAppLanguageChange = { language ->
+                            appLanguage = language
+                            AppLanguageState.current = language
+                            prefs.edit().putString("app_language", language.name).apply()
+                            NotificationHelper.createChannel(this@MainActivity)
                         }
                     )
                 }
@@ -121,7 +134,9 @@ class MainActivity : FragmentActivity() {
 fun MainScreen(
     core: TabunganApp,
     themeMode: ThemeMode,
-    onThemeModeChange: (ThemeMode) -> Unit
+    appLanguage: AppLanguage,
+    onThemeModeChange: (ThemeMode) -> Unit,
+    onAppLanguageChange: (AppLanguage) -> Unit
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -196,7 +211,7 @@ fun MainScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.Notifications,
-                        contentDescription = "Notifikasi"
+                        contentDescription = "Notifikasi".localized()
                     )
                 }
             }
@@ -214,7 +229,7 @@ fun MainScreen(
                 verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Notifikasi (${appNotices.size})",
+                        text = "Notifikasi (${appNotices.size})".localized(),
                         style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold
                     )
@@ -228,7 +243,7 @@ fun MainScreen(
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
-                            text = "Hapus semua",
+                            text = "Hapus semua".localized(),
                             style = MaterialTheme.typography.labelSmall,
                             color = if (appNotices.isNotEmpty()) {
                                 MaterialTheme.colorScheme.error
@@ -241,7 +256,7 @@ fun MainScreen(
                 HorizontalDivider()
                 if (appNotices.isEmpty()) {
                     Text(
-                        text = "Belum ada notifikasi tagihan saat ini.",
+                        text = "Belum ada notifikasi tagihan saat ini.".localized(),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
@@ -257,7 +272,7 @@ fun MainScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = notice.title,
+                                    text = notice.title.localized(),
                                     style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = if (notice.isWarning) {
@@ -268,7 +283,7 @@ fun MainScreen(
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = notice.message,
+                                    text = notice.message.localized(),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -281,7 +296,7 @@ fun MainScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Outlined.Close,
-                                    contentDescription = "Hapus notifikasi",
+                                    contentDescription = "Hapus notifikasi".localized(),
                                     modifier = Modifier.size(16.dp),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -298,7 +313,7 @@ fun MainScreen(
                             color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                         )
                         Text(
-                            text = "Menampilkan 5 dari ${appNotices.size} notifikasi terbaru",
+                            text = "Menampilkan 5 dari ${appNotices.size} notifikasi terbaru".localized(),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
@@ -329,7 +344,7 @@ fun MainScreen(
                     (context as? Activity)?.finish()
                 } else {
                     lastBackPressTime = now
-                    showNotice("Tekan atau swipe kembali lagi untuk keluar")
+                    showNotice("Tekan atau swipe kembali lagi untuk keluar".localized())
                 }
             }
         }
@@ -371,7 +386,7 @@ fun MainScreen(
                             )
                             addedAnyNotice = true
                             if (latestMessage == null) latestMessage = msg
-                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
+                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title.localized(), msg.localized())
                         } else {
                             val wName = currentWallets.find { it.id == targetWalletId }?.name ?: "dompet"
                             val title = "Saldo Tidak Cukup"
@@ -387,7 +402,7 @@ fun MainScreen(
                             )
                             addedAnyNotice = true
                             if (latestMessage == null) latestMessage = msg
-                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
+                            NotificationHelper.showBillNotification(context, bill.id.toInt(), title.localized(), msg.localized())
                         }
                     }
                 } else {
@@ -404,7 +419,7 @@ fun MainScreen(
                     )
                     addedAnyNotice = true
                     if (latestMessage == null) latestMessage = msg
-                    NotificationHelper.showBillNotification(context, bill.id.toInt(), title, msg)
+                    NotificationHelper.showBillNotification(context, bill.id.toInt(), title.localized(), msg.localized())
                 }
             }
         }
@@ -413,7 +428,7 @@ fun MainScreen(
         appNotices = NoticeStore.load(context)
         unreadCount = NoticeStore.getUnreadCount(context)
         if (addedAnyNotice && latestMessage != null) {
-            showNotice(latestMessage!!)
+            showNotice(latestMessage!!.localized())
         }
     }
 
@@ -427,9 +442,9 @@ fun MainScreen(
                     dbFile.inputStream().use { input -> input.copyTo(out) }
                 } ?: error("Tidak dapat membuka file tujuan")
             }.onSuccess {
-                showNotice("Backup berhasil disimpan")
+                showNotice("Cadangan berhasil disimpan".localized())
             }.onFailure { err ->
-                showNotice("Backup gagal: ${err.message ?: "error"}")
+                showNotice("Gagal mencadangkan: ${err.message ?: "error"}".localized())
             }
         }
     }
@@ -448,9 +463,9 @@ fun MainScreen(
                     categories = core.getCategories("expense", true) + core.getCategories("income", true)
                 )
             }.onSuccess {
-                showNotice("Export Excel berhasil disimpan")
+                showNotice("Ekspor Excel berhasil disimpan".localized())
             }.onFailure { err ->
-                showNotice("Export Excel gagal: ${err.message ?: "error"}")
+                showNotice("Gagal mengekspor Excel: ${err.message ?: "error"}".localized())
             }
         }
     }
@@ -465,10 +480,10 @@ fun MainScreen(
                     dbFile.outputStream().use { out -> input.copyTo(out) }
                 } ?: error("Tidak dapat membaca file backup")
             }.onSuccess {
-                showNotice("Restore berhasil, memuat ulang data...")
+                showNotice("Pemulihan berhasil, memuat ulang data...".localized())
                 (context as? Activity)?.recreate()
             }.onFailure { err ->
-                showNotice("Restore gagal: ${err.message ?: "error"}")
+                showNotice("Pemulihan gagal: ${err.message ?: "error"}".localized())
             }
         }
     }
@@ -522,7 +537,7 @@ fun MainScreen(
                                 }
                             }
                         ) {
-                            Text("+", style = MaterialTheme.typography.headlineSmall)
+                            Text("+".localized(), style = MaterialTheme.typography.headlineSmall)
                         }
                     }
                 }
@@ -541,14 +556,14 @@ fun MainScreen(
                             onEditTx = { tx -> txToEdit = tx },
                             onDeleteTx = { id ->
                                 pendingConfirm = ConfirmAction(
-                                    title = "Hapus Transaksi?",
-                                    message = "Transaksi yang dihapus tidak dapat dikembalikan.",
-                                    confirmLabel = "Hapus",
+                                    title = "Hapus Transaksi?".localized(),
+                                    message = "Transaksi yang dihapus tidak dapat dikembalikan.".localized(),
+                                    confirmLabel = "Hapus".localized(),
                                     isDestructive = true
                                 ) {
                                     core.deleteTransaction(id)
                                     refreshKey++
-                                    showNotice("Transaksi berhasil dihapus")
+                                    showNotice("Transaksi berhasil dihapus".localized())
                                 }
                             }
                         )
@@ -566,14 +581,14 @@ fun MainScreen(
                             onEditClick = { bill -> billToEdit = bill },
                             onDeleteClick = { id ->
                                 pendingConfirm = ConfirmAction(
-                                    title = "Hapus Tagihan?",
-                                    message = "Tagihan ini akan dihapus permanen.",
-                                    confirmLabel = "Hapus",
+                                    title = "Hapus Tagihan?".localized(),
+                                    message = "Tagihan ini akan dihapus permanen.".localized(),
+                                    confirmLabel = "Hapus".localized(),
                                     isDestructive = true
                                 ) {
                                     core.deleteBill(id)
                                     refreshKey++
-                                    showNotice("Tagihan berhasil dihapus")
+                                    showNotice("Tagihan berhasil dihapus".localized())
                                 }
                             }
                         )
@@ -585,22 +600,24 @@ fun MainScreen(
                             onArchiveWallet = { id ->
                                 val name = wallets.find { it.id == id }?.name ?: "akun ini"
                                 pendingConfirm = ConfirmAction(
-                                    title = "Arsipkan Akun?",
-                                    message = "Akun $name akan dipindahkan ke Arsip di tab Other.",
-                                    confirmLabel = "Arsip",
+                                    title = "Arsipkan Akun?".localized(),
+                                    message = "Akun $name akan dipindahkan ke Arsip di tab Other.".localized(),
+                                    confirmLabel = "Arsip".localized(),
                                     isDestructive = true
                                 ) {
                                     core.archiveWallet(id)
                                     refreshKey++
-                                    showNotice("Akun $name berhasil diarsipkan")
+                                    showNotice("Akun $name berhasil diarsipkan".localized())
                                 }
                             }
                         )
                         4 -> OtherTab(
                             themeMode = themeMode,
+                            appLanguage = appLanguage,
+                            onAppLanguageChange = onAppLanguageChange,
                             onThemeModeChange = { mode ->
                                 onThemeModeChange(mode)
-                                showNotice("Tema diubah ke ${mode.label}")
+                                showNotice("Tema diubah ke ${mode.label}".localized())
                             },
                             wallets = wallets,
                             archivedWallets = archivedWallets,
@@ -608,43 +625,43 @@ fun MainScreen(
                             onArchiveWallet = { id ->
                                 val name = wallets.find { it.id == id }?.name ?: "akun ini"
                                 pendingConfirm = ConfirmAction(
-                                    title = "Arsipkan Penyimpanan?",
-                                    message = "Akun $name akan dipindahkan ke Arsip.",
-                                    confirmLabel = "Arsip",
+                                    title = "Arsipkan Penyimpanan?".localized(),
+                                    message = "Akun $name akan dipindahkan ke Arsip.".localized(),
+                                    confirmLabel = "Arsip".localized(),
                                     isDestructive = true
                                 ) {
                                     core.archiveWallet(id)
                                     refreshKey++
-                                    showNotice("Penyimpanan $name berhasil diarsipkan")
+                                    showNotice("Penyimpanan $name berhasil diarsipkan".localized())
                                 }
                             },
                             onUnarchiveWallet = { id ->
                                 val name = archivedWallets.find { it.id == id }?.name ?: "akun ini"
                                 pendingConfirm = ConfirmAction(
-                                    title = "Pulihkan Penyimpanan?",
-                                    message = "Akun $name akan ditampilkan kembali di Asset.",
-                                    confirmLabel = "Pulihkan"
+                                    title = "Pulihkan Penyimpanan?".localized(),
+                                    message = "Akun $name akan ditampilkan kembali di Asset.".localized(),
+                                    confirmLabel = "Pulihkan".localized()
                                 ) {
                                     core.unarchiveWallet(id)
                                     refreshKey++
-                                    showNotice("Penyimpanan $name berhasil dipulihkan")
+                                    showNotice("Penyimpanan $name berhasil dipulihkan".localized())
                                 }
                             },
                             onDeleteWallet = { id ->
                                 val name = archivedWallets.find { it.id == id }?.name ?: "akun ini"
                                 pendingConfirm = ConfirmAction(
-                                    title = "Hapus Permanen?",
-                                    message = "Akun $name akan dihapus permanen. Pastikan tidak ada transaksi atau tagihan yang masih terhubung.",
-                                    confirmLabel = "Hapus",
+                                    title = "Hapus Permanen?".localized(),
+                                    message = "Akun $name akan dihapus permanen. Pastikan tidak ada transaksi atau tagihan yang masih terhubung.".localized(),
+                                    confirmLabel = "Hapus".localized(),
                                     isDestructive = true
                                 ) {
                                     runCatching {
                                         core.deleteWallet(id)
                                     }.onSuccess {
                                         refreshKey++
-                                        showNotice("Penyimpanan $name berhasil dihapus")
+                                        showNotice("Penyimpanan $name berhasil dihapus".localized())
                                     }.onFailure {
-                                        showNotice("Gagal menghapus $name (masih terhubung ke transaksi/tagihan)")
+                                        showNotice("Gagal menghapus $name (masih terhubung ke transaksi/tagihan)".localized())
                                     }
                                 }
                             },
@@ -655,43 +672,43 @@ fun MainScreen(
                             onArchiveCategory = { id ->
                                 val name = allCategories.find { it.id == id }?.name ?: "kategori ini"
                                 pendingConfirm = ConfirmAction(
-                                    title = "Arsipkan Kategori?",
-                                    message = "Kategori $name akan dipindahkan ke Arsip.",
-                                    confirmLabel = "Arsip",
+                                    title = "Arsipkan Kategori?".localized(),
+                                    message = "Kategori $name akan dipindahkan ke Arsip.".localized(),
+                                    confirmLabel = "Arsip".localized(),
                                     isDestructive = true
                                 ) {
                                     core.archiveCategory(id)
                                     refreshKey++
-                                    showNotice("Kategori $name berhasil diarsipkan")
+                                    showNotice("Kategori $name berhasil diarsipkan".localized())
                                 }
                             },
                             onUnarchiveCategory = { id ->
                                 val name = archivedCategories.find { it.id == id }?.name ?: "kategori ini"
                                 pendingConfirm = ConfirmAction(
-                                    title = "Pulihkan Kategori?",
-                                    message = "Kategori $name akan aktif kembali.",
-                                    confirmLabel = "Pulihkan"
+                                    title = "Pulihkan Kategori?".localized(),
+                                    message = "Kategori $name akan aktif kembali.".localized(),
+                                    confirmLabel = "Pulihkan".localized()
                                 ) {
                                     core.unarchiveCategory(id)
                                     refreshKey++
-                                    showNotice("Kategori $name berhasil dipulihkan")
+                                    showNotice("Kategori $name berhasil dipulihkan".localized())
                                 }
                             },
                             onDeleteCategory = { id ->
                                 val name = archivedCategories.find { it.id == id }?.name ?: "kategori ini"
                                 pendingConfirm = ConfirmAction(
-                                    title = "Hapus Permanen?",
-                                    message = "Kategori $name akan dihapus permanen. Pastikan tidak ada transaksi yang masih menggunakannya.",
-                                    confirmLabel = "Hapus",
+                                    title = "Hapus Permanen?".localized(),
+                                    message = "Kategori $name akan dihapus permanen. Pastikan tidak ada transaksi yang masih menggunakannya.".localized(),
+                                    confirmLabel = "Hapus".localized(),
                                     isDestructive = true
                                 ) {
                                     runCatching {
                                         core.deleteCategory(id)
                                     }.onSuccess {
                                         refreshKey++
-                                        showNotice("Kategori $name berhasil dihapus")
+                                        showNotice("Kategori $name berhasil dihapus".localized())
                                     }.onFailure {
-                                        showNotice("Gagal menghapus $name (masih terhubung ke transaksi)")
+                                        showNotice("Gagal menghapus $name (masih terhubung ke transaksi)".localized())
                                     }
                                 }
                             },
@@ -701,7 +718,7 @@ fun MainScreen(
                                 runCatching {
                                     backupLauncher.launch("tabungan_backup_$stamp.db")
                                 }.onFailure { err ->
-                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
+                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}".localized())
                                 }
                             },
                             onExportClick = {
@@ -709,14 +726,14 @@ fun MainScreen(
                                 runCatching {
                                     exportXlsxLauncher.launch("tabungan_transaksi_$stamp.xlsx")
                                 }.onFailure { err ->
-                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
+                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}".localized())
                                 }
                             },
                             onRestoreClick = {
                                 runCatching {
                                     restoreLauncher.launch(arrayOf("*/*"))
                                 }.onFailure { err ->
-                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}")
+                                    showNotice("Gagal membuka file picker: ${err.message ?: err.javaClass.simpleName}".localized())
                                 }
                             },
                             isLockEnabled = isLockEnabled,
@@ -726,15 +743,18 @@ fun MainScreen(
                                 AppLockManager.disableLock(context)
                                 isLockEnabled = false
                                 isBiometricEnabled = false
-                                showNotice("Kunci aplikasi dinonaktifkan")
+                                showNotice("Kunci aplikasi dinonaktifkan".localized())
                             },
                             onToggleBiometric = { enabled ->
                                 if (enabled && !AppLockManager.canUseBiometric(context)) {
-                                    showNotice("Biometrik tidak tersedia di perangkat ini")
+                                    showNotice("Biometrik tidak tersedia di perangkat ini".localized())
                                 } else {
                                     AppLockManager.setBiometricEnabled(context, enabled)
                                     isBiometricEnabled = enabled
-                                    showNotice(if (enabled) "Biometrik diaktifkan" else "Biometrik dinonaktifkan")
+                                    showNotice(
+                                        if (enabled) "Biometrik diaktifkan".localized()
+                                        else "Biometrik dinonaktifkan".localized()
+                                    )
                                 }
                             }
                         )
@@ -759,7 +779,7 @@ fun MainScreen(
                 AppLockManager.setPin(context, pin)
                 isLockEnabled = true
                 showSetupPinDialog = false
-                showNotice("PIN kunci aplikasi berhasil disimpan")
+                showNotice("PIN kunci aplikasi berhasil disimpan".localized())
             }
         )
     }
@@ -786,7 +806,7 @@ fun MainScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingConfirm = null }) {
-                    Text("Batal")
+                    Text("Batal".localized())
                 }
             }
         )
@@ -798,7 +818,7 @@ fun MainScreen(
             onSave = { name, initial ->
                 core.addWallet(name, "Bank", initial)
                 refreshKey++
-                showNotice("Akun $name berhasil ditambahkan")
+                showNotice("Akun $name berhasil ditambahkan".localized())
                 showAddWalletDialog = false
             }
         )
@@ -811,7 +831,7 @@ fun MainScreen(
             onSave = { name, type, initial ->
                 core.updateWallet(editingWallet.id, name, type, initial)
                 refreshKey++
-                showNotice("Penyimpanan $name berhasil diperbarui")
+                showNotice("Penyimpanan $name berhasil diperbarui".localized())
                 walletToEdit = null
             }
         )
@@ -915,9 +935,9 @@ fun MainScreen(
                 if (wallets.none { it.name.equals(name, ignoreCase = true) }) {
                     core.addWallet(name, type, 0L)
                     refreshKey++
-                    showNotice("$name ($type) berhasil ditambahkan")
+                    showNotice("$name ($type) berhasil ditambahkan".localized())
                 } else {
-                    showNotice("Akun $name sudah ada")
+                    showNotice("Akun $name sudah ada".localized())
                 }
                 showAddStorageDialog = false
             }
@@ -935,13 +955,13 @@ fun MainScreen(
                     val saldo = balances[walletId] ?: 0L
                     if (saldo < bill.amount) {
                         val wName = wallets.find { it.id == walletId }?.name ?: "dompet"
-                        showNotice("Saldo $wName tidak cukup untuk bayar ${bill.name}")
+                        showNotice("Saldo $wName tidak cukup untuk bayar ${bill.name}".localized())
                     } else {
                         val now = System.currentTimeMillis() / 1000L
                         val nextDue = if (bill.isRecurring) bill.dueDate + (30L * 86400L) else null
                         core.payBill(bill.id, walletId, now, nextDue)
                         refreshKey++
-                        showNotice("Tagihan ${bill.name} berhasil dibayar")
+                        showNotice("Tagihan ${bill.name} berhasil dibayar".localized())
                         billToPay = null
                     }
                 }
@@ -955,7 +975,7 @@ fun MainScreen(
             onSave = { name, kind ->
                 core.addCategory(name, kind)
                 refreshKey++
-                showNotice("Kategori $name berhasil ditambahkan")
+                showNotice("Kategori $name berhasil ditambahkan".localized())
                 showAddCategoryDialog = false
             }
         )

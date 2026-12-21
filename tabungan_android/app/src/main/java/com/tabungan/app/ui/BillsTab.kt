@@ -53,7 +53,7 @@ fun BillsTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Tenggat Terdekat (${sortedPending.size})",
+                text = "Tenggat Terdekat (${sortedPending.size})".localized(),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -63,7 +63,7 @@ fun BillsTab(
                         onClick = { showAllPendingSheet = true },
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                     ) {
-                        Text("Lihat semua")
+                        Text("Lihat semua".localized())
                     }
                 }
                 notificationAction()
@@ -73,7 +73,7 @@ fun BillsTab(
         if (topPending.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Tidak ada tagihan pending. Tekan + untuk menambah.",
+                    text = "Belum ada tagihan yang belum dibayar. Tekan + untuk menambah.".localized(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
@@ -100,7 +100,7 @@ fun BillsTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "Riwayat Lunas (${sortedPaid.size})",
+                text = "Riwayat Lunas (${sortedPaid.size})".localized(),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
@@ -109,7 +109,7 @@ fun BillsTab(
                     onClick = { showAllPaidSheet = true },
                     contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
                 ) {
-                    Text("Lihat semua")
+                    Text("Lihat semua".localized())
                 }
             }
         }
@@ -117,7 +117,7 @@ fun BillsTab(
         if (topPaid.isEmpty()) {
             Card(modifier = Modifier.fillMaxWidth()) {
                 Text(
-                    text = "Belum ada riwayat pembayaran.",
+                    text = "Belum ada riwayat pembayaran.".localized(),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(14.dp)
@@ -162,7 +162,7 @@ fun BillsTab(
                     .padding(bottom = 28.dp)
             ) {
                 Text(
-                    text = "Semua Tagihan Belum Dibayar",
+                    text = "Semua Tagihan Belum Dibayar".localized(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -201,7 +201,7 @@ fun BillsTab(
                     .padding(bottom = 28.dp)
             ) {
                 Text(
-                    text = "Semua Riwayat Lunas",
+                    text = "Semua Riwayat Lunas".localized(),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -256,7 +256,7 @@ private fun PendingBillRow(
                     maxLines = 1
                 )
                 Text(
-                    text = "${formatRupiah(bill.amount)} • ${formatDate(bill.dueDate)}",
+                    text = "${formatRupiah(bill.amount)} • ${formatDate(bill.dueDate)}".localized(),
                     style = MaterialTheme.typography.bodySmall,
                     color = if (isDue) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -264,14 +264,14 @@ private fun PendingBillRow(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (bill.isRecurring) {
                             Text(
-                                "Bulanan",
+                                "Bulanan".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary
                             )
                         }
                         if (isAuto) {
                             Text(
-                                "Autodebit",
+                                "Autodebit".localized(),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4CAF50)
                             )
@@ -282,7 +282,7 @@ private fun PendingBillRow(
 
             if (isAuto) {
                 Text(
-                    text = "Otomatis",
+                    text = "Otomatis".localized(),
                     style = MaterialTheme.typography.labelSmall,
                     color = Color(0xFF4CAF50),
                     fontWeight = FontWeight.SemiBold
@@ -294,7 +294,7 @@ private fun PendingBillRow(
                     contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = "Bayar",
+                        text = "Bayar".localized(),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }
@@ -334,7 +334,7 @@ private fun PaidBillRow(
                 )
             }
             Text(
-                text = "Lunas",
+                text = "Lunas".localized(),
                 style = MaterialTheme.typography.labelSmall,
                 color = Color(0xFF4CAF50)
             )
@@ -357,7 +357,7 @@ private fun BillDetailDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Detail Tagihan") },
+        title = { Text("Detail Tagihan".localized()) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
@@ -372,29 +372,29 @@ private fun BillDetailDialog(
                     color = if (isPaid) Color(0xFF4CAF50) else MaterialTheme.colorScheme.primary
                 )
                 HorizontalDivider()
-                BillDetailRow("Status", if (isPaid) "Lunas" else "Belum Dibayar")
-                BillDetailRow("Jatuh Tempo", formatDate(bill.dueDate))
-                BillDetailRow("Dompet", walletName)
-                BillDetailRow("Berulang", if (bill.isRecurring) "Bulanan" else "Sekali")
-                BillDetailRow("Autodebit", if (isAuto) "Ya" else "Tidak")
-                BillDetailRow("Catatan", cleanNote.ifEmpty { "-" })
+                BillDetailRow("Status", if (isPaid) "Lunas".localized() else "Belum Dibayar".localized())
+                BillDetailRow("Jatuh Tempo".localized(), formatDate(bill.dueDate))
+                BillDetailRow("Dompet".localized(), walletName)
+                BillDetailRow("Berulang".localized(), if (bill.isRecurring) "Bulanan".localized() else "Sekali".localized())
+                BillDetailRow("Autodebit".localized(), if (isAuto) "Ya".localized() else "Tidak".localized())
+                BillDetailRow("Catatan".localized(), cleanNote.ifEmpty { "-" })
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 if (!isPaid) {
                     TextButton(onClick = onEdit) {
-                        Text("Edit")
+                        Text("Edit".localized())
                     }
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Tutup")
+                    Text("Tutup".localized())
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDelete) {
-                Text("Hapus", color = MaterialTheme.colorScheme.error)
+                Text("Hapus".localized(), color = MaterialTheme.colorScheme.error)
             }
         }
     )
@@ -407,7 +407,7 @@ private fun BillDetailRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = label,
+            text = label.localized(),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
