@@ -4,12 +4,16 @@
 
 # Android / Gradle
 **/.gradle/
+**/.kotlin/
 **/build/
 **/local.properties
 **/*.apk
 **/*.aab
 **/*.ap_
 **/*.dex
+**/.cxx/
+**/externalNativeBuild/
+**/captures/
 
 # IDE / OS
 .idea/
