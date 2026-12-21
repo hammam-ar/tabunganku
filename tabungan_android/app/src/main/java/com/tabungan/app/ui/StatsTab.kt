@@ -1,5 +1,8 @@
 package com.tabungan.app.ui
 
+import androidx.compose.ui.res.stringResource
+import com.tabungan.app.R
+
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -29,10 +32,10 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
-enum class StatsPeriod(val label: String) {
-    WEEKLY("Mingguan"),
-    MONTHLY("Bulanan"),
-    YEARLY("Tahunan")
+enum class StatsPeriod(val labelRes: Int) {
+    WEEKLY(R.string.label_mingguan),
+    MONTHLY(R.string.label_bulanan),
+    YEARLY(R.string.label_tahunan)
 }
 
 private const val STATS_INITIAL_PAGE = 5000
@@ -84,7 +87,6 @@ fun StatsTab(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-                // Baris 1: Dropdown periode + Ikon notifikasi
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -97,7 +99,7 @@ fun StatsTab(
                     onClick = { periodMenuExpanded = true },
                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp)
                 ) {
-                    Text(period.label.localized())
+                    Text(stringResource(period.labelRes))
                     Spacer(modifier = Modifier.width(4.dp))
                     Icon(
                         imageVector = Icons.Rounded.KeyboardArrowDown,
@@ -111,7 +113,7 @@ fun StatsTab(
                 ) {
                     StatsPeriod.entries.forEach { item ->
                         DropdownMenuItem(
-                            text = { Text(item.label.localized()) },
+                            text = { Text(stringResource(item.labelRes)) },
                             onClick = {
                                 period = item
                                 periodMenuExpanded = false
@@ -124,7 +126,6 @@ fun StatsTab(
             notificationAction()
         }
 
-        // Baris 2: Toggle Pengeluaran & Pemasukan (lebar seimbang)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -140,7 +141,7 @@ fun StatsTab(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Pengeluaran".localized(), maxLines = 1)
+                        Text(stringResource(R.string.label_pengeluaran), maxLines = 1)
                     }
                 },
                 modifier = Modifier.weight(1f)
@@ -153,16 +154,15 @@ fun StatsTab(
                         modifier = Modifier.fillMaxWidth(),
                         contentAlignment = Alignment.Center
                     ) {
-                        Text("Pemasukan".localized(), maxLines = 1)
+                        Text(stringResource(R.string.label_pemasukan), maxLines = 1)
                     }
                 },
                 modifier = Modifier.weight(1f)
             )
         }
 
-        // Header navigasi periode (minggu / bulan / tahun)
         val currentOffset = pagerState.currentPage - STATS_INITIAL_PAGE
-        val headerLabel = remember(period, currentOffset, AppLanguageState.current) {
+        val headerLabel = remember(period, currentOffset, currentAppLocale()) {
             val cal = baseCal.clone() as Calendar
             when (period) {
                 StatsPeriod.WEEKLY -> {
@@ -196,7 +196,7 @@ fun StatsTab(
         ) {
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-            }) { Text("‹".localized(), style = MaterialTheme.typography.headlineSmall) }
+            }) { Text(stringResource(R.string.label_text_2), style = MaterialTheme.typography.headlineSmall) }
 
             Text(
                 text = headerLabel,
@@ -206,10 +206,9 @@ fun StatsTab(
 
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-            }) { Text("›".localized(), style = MaterialTheme.typography.headlineSmall) }
+            }) { Text(stringResource(R.string.label_text_3), style = MaterialTheme.typography.headlineSmall) }
         }
 
-        // Pager isi statistik
         HorizontalPager(
             state = pagerState,
             modifier = Modifier.fillMaxSize()
@@ -247,12 +246,14 @@ fun StatsTab(
             }
 
             val totalAmount = remember(filtered) { filtered.sumOf { it.amount } }
+            val uncategorizedLabel = stringResource(R.string.label_lainnya)
             val stats = remember(filtered, categories, totalAmount) {
                 if (totalAmount == 0L) emptyList()
                 else {
                     filtered.groupBy { it.categoryId }
                         .map { (catId, txs) ->
-                            val name = catId?.let { id -> categories.find { it.id == id }?.name } ?: "Lainnya".localized()
+                            val name = catId?.let { id -> categories.find { it.id == id }?.name }
+                                ?: uncategorizedLabel
                             val amount = txs.sumOf { it.amount }
                             name to amount
                         }
@@ -275,9 +276,9 @@ fun StatsTab(
                 ) {
                     Text(
                         text = if (selectedKind == "expense") {
-                            "Belum ada pengeluaran di periode ini.".localized()
+                            stringResource(R.string.label_belum_ada_pengeluaran_di_periode_ini)
                         } else {
-                            "Belum ada pemasukan di periode ini.".localized()
+                            stringResource(R.string.label_belum_ada_pemasukan_di_periode_ini)
                         },
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -291,7 +292,6 @@ fun StatsTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                     contentPadding = PaddingValues(top = 8.dp, bottom = 32.dp)
                 ) {
-                    // Pie / Donut Chart
                     item {
                         Box(
                             modifier = Modifier
@@ -305,7 +305,7 @@ fun StatsTab(
                             )
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
-                                    text = if (selectedKind == "expense") "Pengeluaran".localized() else "Pemasukan".localized(),
+                                    text = if (selectedKind == "expense") stringResource(R.string.label_pengeluaran) else stringResource(R.string.label_pemasukan),
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -318,7 +318,6 @@ fun StatsTab(
                         }
                     }
 
-                    // Breakdown per kategori
                     items(stats, key = { it.name }) { stat ->
                         ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                             Row(

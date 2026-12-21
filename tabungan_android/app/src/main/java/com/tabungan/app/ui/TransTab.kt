@@ -1,5 +1,8 @@
 package com.tabungan.app.ui
 
+import androidx.compose.ui.res.stringResource
+import com.tabungan.app.R
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -48,7 +51,7 @@ fun TransTab(
     var selectedTx by remember { mutableStateOf<Transaction?>(null) }
     var searchQuery by remember { mutableStateOf("") }
     var isSearchExpanded by remember { mutableStateOf(false) }
-    var filterKind by remember { mutableStateOf("all") } // all, expense, income, transfer
+    var filterKind by remember { mutableStateOf("all") }
     var showFilterMenu by remember { mutableStateOf(false) }
 
     val searchFocusRequester = remember { FocusRequester() }
@@ -99,12 +102,16 @@ fun TransTab(
         }
     }
 
+    val allLabel = stringResource(R.string.label_semua)
+    val expenseLabel = stringResource(R.string.label_keluar)
+    val incomeLabel = stringResource(R.string.label_masuk)
+    val transferLabel = stringResource(R.string.label_transfer)
     val filterOptions = remember {
         listOf(
-            "all" to "Semua",
-            "expense" to "Keluar",
-            "income" to "Masuk",
-            "transfer" to "Transfer"
+            "all" to allLabel,
+            "expense" to expenseLabel,
+            "income" to incomeLabel,
+            "transfer" to transferLabel
         )
     }
 
@@ -119,13 +126,13 @@ fun TransTab(
             FilterChip(
                 selected = viewMode == TransViewMode.DAILY,
                 onClick = { viewMode = TransViewMode.DAILY },
-                label = { Text("Harian".localized()) },
+                label = { Text(stringResource(R.string.label_harian)) },
                 modifier = Modifier.weight(1f)
             )
             FilterChip(
                 selected = viewMode == TransViewMode.MONTHLY,
                 onClick = { viewMode = TransViewMode.MONTHLY },
-                label = { Text("Bulanan".localized()) },
+                label = { Text(stringResource(R.string.label_bulanan)) },
                 modifier = Modifier.weight(1f)
             )
             if (viewMode == TransViewMode.DAILY) {
@@ -133,7 +140,7 @@ fun TransTab(
                     IconButton(onClick = { showFilterMenu = true }) {
                         Icon(
                             imageVector = Icons.Outlined.FilterList,
-                            contentDescription = "Filter transaksi".localized(),
+                            contentDescription = stringResource(R.string.label_filter_transaksi),
                             tint = if (filterKind != "all") {
                                 MaterialTheme.colorScheme.primary
                             } else {
@@ -147,7 +154,7 @@ fun TransTab(
                     ) {
                         filterOptions.forEach { (key, label) ->
                             DropdownMenuItem(
-                                text = { Text(label.localized()) },
+                                text = { Text(label) },
                                 trailingIcon = if (filterKind == key) {
                                     {
                                         Icon(
@@ -179,7 +186,7 @@ fun TransTab(
                 ) {
                     Icon(
                         imageVector = if (isSearchExpanded) Icons.Outlined.Close else Icons.Outlined.Search,
-                        contentDescription = if (isSearchExpanded) "Tutup pencarian".localized() else "Cari transaksi".localized(),
+                        contentDescription = if (isSearchExpanded) stringResource(R.string.label_tutup_pencarian) else stringResource(R.string.label_cari_transaksi),
                         tint = if (searchQuery.isNotEmpty() || isSearchExpanded) {
                             MaterialTheme.colorScheme.primary
                         } else {
@@ -195,12 +202,12 @@ fun TransTab(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Cari catatan, dompet, kategori...".localized()) },
+                placeholder = { Text(stringResource(R.string.label_cari_catatan_dompet_kategori)) },
                 leadingIcon = { Icon(Icons.Outlined.Search, contentDescription = null) },
                 trailingIcon = {
                     if (searchQuery.isNotEmpty()) {
                         IconButton(onClick = { searchQuery = "" }) {
-                            Icon(Icons.Outlined.Close, contentDescription = "Hapus teks pencarian".localized())
+                            Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.label_hapus_teks_pencarian))
                         }
                     }
                 },
@@ -213,7 +220,7 @@ fun TransTab(
         }
 
         val currentOffset = pagerState.currentPage - INITIAL_PAGE
-        val headerLabel = remember(viewMode, currentOffset, AppLanguageState.current) {
+        val headerLabel = remember(viewMode, currentOffset, currentAppLocale()) {
             val cal = baseCal.clone() as Calendar
             if (viewMode == TransViewMode.DAILY) {
                 cal.add(Calendar.MONTH, currentOffset)
@@ -233,7 +240,7 @@ fun TransTab(
         ) {
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage - 1) }
-            }) { Text("‹".localized(), style = MaterialTheme.typography.headlineSmall) }
+            }) { Text(stringResource(R.string.label_text_2), style = MaterialTheme.typography.headlineSmall) }
 
             Text(
                 text = headerLabel,
@@ -243,7 +250,7 @@ fun TransTab(
 
             TextButton(onClick = {
                 coroutineScope.launch { pagerState.animateScrollToPage(pagerState.currentPage + 1) }
-            }) { Text("›".localized(), style = MaterialTheme.typography.headlineSmall) }
+            }) { Text(stringResource(R.string.label_text_3), style = MaterialTheme.typography.headlineSmall) }
         }
 
         HorizontalPager(
@@ -313,8 +320,8 @@ private fun DailyTransList(
     if (transactions.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                if (isFiltering) "Transaksi tidak ditemukan di bulan ini."
-                else "Belum ada transaksi di bulan ini.",
+                if (isFiltering) stringResource(R.string.label_transaksi_tidak_ditemukan_di_bulan_ini)
+                else stringResource(R.string.label_belum_ada_transaksi_di_bulan_ini),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -350,14 +357,14 @@ private fun DailyTransList(
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         if (dayIncome > 0L) {
                             Text(
-                                "+${formatRupiah(dayIncome)}".localized(),
+                                stringResource(R.string.label_day_income_amount, formatRupiah(dayIncome)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4CAF50)
                             )
                         }
                         if (dayExpense > 0L) {
                             Text(
-                                "-${formatRupiah(dayExpense)}".localized(),
+                                stringResource(R.string.label_day_expense_amount, formatRupiah(dayExpense)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFEF5350)
                             )
@@ -377,7 +384,8 @@ private fun DailyTransList(
                     "expense" -> Color(0xFFEF5350)
                     else -> Color(0xFF64B5F6)
                 }
-                val walletName = wallets.find { it.id == tx.walletId }?.name ?: "Dompet #${tx.walletId}"
+                val walletName = wallets.find { it.id == tx.walletId }?.name
+                    ?: stringResource(R.string.label_dompet_number, tx.walletId)
                 val toWalletName = tx.toWalletId?.let { id -> wallets.find { it.id == id }?.name }
                 val catName = tx.categoryId?.let { id -> categories.find { it.id == id }?.name }
                 val subtitle = buildString {
@@ -419,7 +427,7 @@ private fun DailyTransList(
                             )
                         }
                         Text(
-                            "$sign${formatRupiah(tx.amount)}".localized(),
+                            stringResource(R.string.label_signed_amount, sign, formatRupiah(tx.amount)),
                             style = MaterialTheme.typography.bodyMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = color,
@@ -442,9 +450,9 @@ private fun TransactionDetailDialog(
     onDelete: () -> Unit
 ) {
     val kindLabel = when (tx.kind) {
-        "income" -> "Pemasukan"
-        "expense" -> "Pengeluaran"
-        else -> "Transfer"
+        "income" -> stringResource(R.string.label_pemasukan)
+        "expense" -> stringResource(R.string.label_pengeluaran)
+        else -> stringResource(R.string.label_transfer)
     }
     val kindColor = when (tx.kind) {
         "income" -> Color(0xFF4CAF50)
@@ -456,49 +464,54 @@ private fun TransactionDetailDialog(
         "expense" -> "-"
         else -> "⇄ "
     }
-    val walletName = wallets.find { it.id == tx.walletId }?.name ?: "Dompet #${tx.walletId}"
-    val toWalletName = tx.toWalletId?.let { id -> wallets.find { it.id == id }?.name ?: "Dompet #$id" }
-    val catName = tx.categoryId?.let { id -> categories.find { it.id == id }?.name } ?: "Tanpa Kategori"
+    val walletName = wallets.find { it.id == tx.walletId }?.name
+        ?: stringResource(R.string.label_dompet_number, tx.walletId)
+    val toWalletName = tx.toWalletId?.let { id ->
+        wallets.find { it.id == id }?.name
+            ?: stringResource(R.string.label_dompet_number, id)
+    }
+    val catName = tx.categoryId?.let { id -> categories.find { it.id == id }?.name }
+        ?: stringResource(R.string.label_tanpa_kategori)
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Detail Transaksi".localized()) },
+        title = { Text(stringResource(R.string.label_detail_transaksi)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "$sign${formatRupiah(tx.amount)}".localized(),
+                    text = stringResource(R.string.label_signed_amount, sign, formatRupiah(tx.amount)),
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold,
                     color = kindColor
                 )
                 HorizontalDivider()
-                DetailRow("Jenis".localized(), kindLabel.localized())
-                DetailRow("Tanggal".localized(), formatDate(tx.transactionDate))
-                DetailRow(if (tx.kind == "transfer") "Dari Dompet".localized() else "Dompet".localized(), walletName)
+                DetailRow(stringResource(R.string.label_jenis), kindLabel)
+                DetailRow(stringResource(R.string.label_tanggal), formatDate(tx.transactionDate))
+                DetailRow(if (tx.kind == "transfer") stringResource(R.string.label_dari_dompet) else stringResource(R.string.label_dompet), walletName)
                 if (toWalletName != null) {
-                    DetailRow("Ke Dompet".localized(), toWalletName)
+                    DetailRow(stringResource(R.string.label_ke_dompet), toWalletName)
                     if (tx.kind == "transfer" && tx.adminFee > 0L) {
-                        DetailRow("Biaya Admin".localized(), formatRupiah(tx.adminFee))
+                        DetailRow(stringResource(R.string.label_biaya_admin), formatRupiah(tx.adminFee))
                     }
                 } else {
-                    DetailRow("Kategori".localized(), catName)
+                    DetailRow(stringResource(R.string.label_kategori), catName)
                 }
-                DetailRow("Catatan".localized(), tx.note?.takeIf { it.isNotBlank() } ?: "-")
+                DetailRow(stringResource(R.string.label_catatan), tx.note?.takeIf { it.isNotBlank() } ?: "-")
             }
         },
         confirmButton = {
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onEdit) {
-                    Text("Edit".localized())
+                    Text(stringResource(R.string.label_edit))
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Tutup".localized())
+                    Text(stringResource(R.string.label_tutup))
                 }
             }
         },
         dismissButton = {
             TextButton(onClick = onDelete) {
-                Text("Hapus".localized(), color = MaterialTheme.colorScheme.error)
+                Text(stringResource(R.string.label_hapus), color = MaterialTheme.colorScheme.error)
             }
         }
     )
@@ -511,7 +524,7 @@ private fun DetailRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(
-            text = label.localized(),
+            text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -525,7 +538,7 @@ private fun DetailRow(label: String, value: String) {
 
 @Composable
 private fun MonthlySummaryList(transactions: List<Transaction>) {
-    val monthFormat = remember(AppLanguageState.current) {
+    val monthFormat = remember(currentAppLocale()) {
         SimpleDateFormat("MMMM", currentAppLocale())
     }
 
@@ -548,7 +561,7 @@ private fun MonthlySummaryList(transactions: List<Transaction>) {
     if (summaries.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(
-                "Belum ada transaksi di tahun ini.".localized(),
+                stringResource(R.string.label_belum_ada_transaksi_di_tahun_ini),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -580,12 +593,12 @@ private fun MonthlySummaryList(transactions: List<Transaction>) {
                     Column(horizontalAlignment = Alignment.End) {
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(
-                                "+${formatRupiah(income)}".localized(),
+                                stringResource(R.string.label_income_amount, formatRupiah(income)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFF4CAF50)
                             )
                             Text(
-                                "-${formatRupiah(expense)}".localized(),
+                                stringResource(R.string.label_expense_amount, formatRupiah(expense)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = Color(0xFFEF5350)
                             )

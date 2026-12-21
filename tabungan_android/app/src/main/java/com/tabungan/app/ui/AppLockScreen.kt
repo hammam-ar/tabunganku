@@ -1,5 +1,8 @@
 package com.tabungan.app.ui
 
+import androidx.compose.ui.res.stringResource
+import com.tabungan.app.R
+
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -29,6 +32,7 @@ fun AppLockScreen(
 
     var pin by remember { mutableStateOf("") }
     var errorText by remember { mutableStateOf<String?>(null) }
+    val incorrectPinText = stringResource(R.string.label_pin_salah_coba_lagi)
 
     fun triggerBiometric() {
         if (activity != null && biometricEnabled) {
@@ -60,13 +64,13 @@ fun AppLockScreen(
             )
             Spacer(modifier = Modifier.height(16.dp))
             Text(
-                text = "Aplikasi Terkunci".localized(),
+                text = stringResource(R.string.label_aplikasi_terkunci),
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "Masukkan PIN 6 digit untuk melanjutkan".localized(),
+                text = stringResource(R.string.label_masukkan_pin_6_digit_untuk_melanjutkan),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -83,17 +87,17 @@ fun AppLockScreen(
                         if (AppLockManager.verifyPin(context, pin)) {
                             onUnlocked()
                         } else {
-                            errorText = "PIN salah, coba lagi"
+                            errorText = incorrectPinText
                             pin = ""
                         }
                     }
                 },
-                label = { Text("PIN (6 digit)".localized()) },
+                label = { Text(stringResource(R.string.label_pin_6_digit)) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 singleLine = true,
                 isError = errorText != null,
-                supportingText = errorText?.let { msg -> { Text(msg.localized()) } },
+                supportingText = errorText?.let { msg -> { Text(msg) } },
                 modifier = Modifier.fillMaxWidth()
             )
 
@@ -105,7 +109,7 @@ fun AppLockScreen(
                 ) {
                     Icon(Icons.Outlined.Fingerprint, contentDescription = null)
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Gunakan Biometrik".localized())
+                    Text(stringResource(R.string.label_gunakan_biometrik))
                 }
             }
         }
@@ -117,13 +121,15 @@ fun SetupPinDialog(
     onDismiss: () -> Unit,
     onPinSaved: (String) -> Unit
 ) {
+    val pinLengthText = stringResource(R.string.label_pin_harus_6_digit)
+    val pinMismatchText = stringResource(R.string.label_konfirmasi_pin_tidak_cocok)
     var pin by remember { mutableStateOf("") }
     var confirmPin by remember { mutableStateOf("") }
     var error by remember { mutableStateOf<String?>(null) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Atur PIN (6 Digit)".localized()) },
+        title = { Text(stringResource(R.string.label_atur_pin_6_digit)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
@@ -134,7 +140,7 @@ fun SetupPinDialog(
                             error = null
                         }
                     },
-                    label = { Text("PIN Baru".localized()) },
+                    label = { Text(stringResource(R.string.label_pin_baru)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
@@ -148,12 +154,12 @@ fun SetupPinDialog(
                             error = null
                         }
                     },
-                    label = { Text("Ulangi PIN".localized()) },
+                    label = { Text(stringResource(R.string.label_ulangi_pin)) },
                     visualTransformation = PasswordVisualTransformation(),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                     singleLine = true,
                     isError = error != null,
-                    supportingText = error?.let { msg -> { Text(msg.localized()) } },
+                    supportingText = error?.let { msg -> { Text(msg) } },
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -162,17 +168,17 @@ fun SetupPinDialog(
             Button(
                 onClick = {
                     when {
-                        pin.length != 6 -> error = "PIN harus 6 digit"
-                        pin != confirmPin -> error = "Konfirmasi PIN tidak cocok"
+                        pin.length != 6 -> error = pinLengthText
+                        pin != confirmPin -> error = pinMismatchText
                         else -> onPinSaved(pin)
                     }
                 }
             ) {
-                Text("Simpan PIN".localized())
+                Text(stringResource(R.string.label_simpan_pin))
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal".localized()) }
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.label_batal)) }
         }
     )
 }

@@ -1,5 +1,8 @@
 package com.tabungan.app.ui
 
+import androidx.compose.ui.res.stringResource
+import com.tabungan.app.R
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -32,16 +35,21 @@ private const val ASSET_INITIAL_PAGE = 5000
 @Composable
 fun AssetTab(
     wallets: List<Wallet>,
+    appLanguageTag: String,
     balances: Map<Long, Long>,
     totalBalance: Long,
     onWalletClick: (Wallet) -> Unit,
     onArchiveWallet: (Long) -> Unit
 ) {
-    val liquidWallets = remember(wallets) {
-        wallets.filter { !it.walletType.equals("Investasi", ignoreCase = true) }
+    val liquidWallets = remember(wallets, appLanguageTag) {
+        wallets
+            .filter { !it.walletType.equals("Investasi", ignoreCase = true) }
+            .sortedAlphabetically(appLanguageTag) { it.name }
     }
-    val investmentWallets = remember(wallets) {
-        wallets.filter { it.walletType.equals("Investasi", ignoreCase = true) }
+    val investmentWallets = remember(wallets, appLanguageTag) {
+        wallets
+            .filter { it.walletType.equals("Investasi", ignoreCase = true) }
+            .sortedAlphabetically(appLanguageTag) { it.name }
     }
 
     val liquidTotal = remember(liquidWallets, balances) {
@@ -65,7 +73,7 @@ fun AssetTab(
             ) {
                 Column(modifier = Modifier.padding(20.dp)) {
                     Text(
-                        text = "Total Saldo (Kas & Bank)".localized(),
+                        text = stringResource(R.string.label_total_saldo_kas_bank),
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                     )
@@ -88,7 +96,7 @@ fun AssetTab(
                     ) {
                         Column {
                             Text(
-                                text = "Saldo Investasi".localized(),
+                                text = stringResource(R.string.label_saldo_investasi),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -101,7 +109,7 @@ fun AssetTab(
                         }
                         Column(horizontalAlignment = Alignment.End) {
                             Text(
-                                text = "Total Keseluruhan".localized(),
+                                text = stringResource(R.string.label_total_keseluruhan),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f)
                             )
@@ -120,7 +128,7 @@ fun AssetTab(
         if (liquidWallets.isNotEmpty()) {
             item {
                 Text(
-                    text = "Kas, Bank & E-Wallet".localized(),
+                    text = stringResource(R.string.label_kas_bank_e_wallet),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -141,7 +149,7 @@ fun AssetTab(
         if (investmentWallets.isNotEmpty()) {
             item {
                 Text(
-                    text = "Investasi".localized(),
+                    text = stringResource(R.string.label_investasi),
                     style = MaterialTheme.typography.labelLarge,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 4.dp)
@@ -195,7 +203,7 @@ private fun WalletRowCard(
             }
             if (canArchive) {
                 TextButton(onClick = onArchive) {
-                    Text("Arsip".localized(), color = MaterialTheme.colorScheme.error)
+                    Text(stringResource(R.string.label_arsip), color = MaterialTheme.colorScheme.error)
                 }
             }
         }
@@ -230,13 +238,12 @@ fun AssetDetailScreen(
         pagerState.scrollToPage(ASSET_INITIAL_PAGE)
     }
 
-    // Filter transaksi yang melibatkan aset ini (asal atau tujuan transfer)
     val walletTx = remember(transactions, wallet.id) {
         transactions.filter { it.walletId == wallet.id || it.toWalletId == wallet.id }
     }
 
     val currentOffset = pagerState.currentPage - ASSET_INITIAL_PAGE
-    val headerLabel = remember(mode, currentOffset, AppLanguageState.current) {
+    val headerLabel = remember(mode, currentOffset, currentAppLocale()) {
         val cal = baseCal.clone() as Calendar
         if (mode == AssetDetailMode.DAILY) {
             cal.add(Calendar.MONTH, currentOffset)
@@ -255,7 +262,7 @@ fun AssetDetailScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Kembali".localized()
+                            contentDescription = stringResource(R.string.label_kembali)
                         )
                     }
                 }
@@ -267,7 +274,6 @@ fun AssetDetailScreen(
                 .fillMaxSize()
                 .padding(padding)
         ) {
-            // Switch Harian / Bulanan + Navigasi Periode
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -279,12 +285,12 @@ fun AssetDetailScreen(
                     FilterChip(
                         selected = mode == AssetDetailMode.DAILY,
                         onClick = { mode = AssetDetailMode.DAILY },
-                        label = { Text("Harian".localized(), style = MaterialTheme.typography.labelMedium) }
+                        label = { Text(stringResource(R.string.label_harian), style = MaterialTheme.typography.labelMedium) }
                     )
                     FilterChip(
                         selected = mode == AssetDetailMode.MONTHLY,
                         onClick = { mode = AssetDetailMode.MONTHLY },
-                        label = { Text("Bulanan".localized(), style = MaterialTheme.typography.labelMedium) }
+                        label = { Text(stringResource(R.string.label_bulanan), style = MaterialTheme.typography.labelMedium) }
                     )
                 }
 
@@ -296,7 +302,7 @@ fun AssetDetailScreen(
                             }
                         },
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                    ) { Text("‹".localized(), style = MaterialTheme.typography.titleLarge) }
+                    ) { Text(stringResource(R.string.label_text_2), style = MaterialTheme.typography.titleLarge) }
                     Text(
                         text = headerLabel,
                         style = MaterialTheme.typography.labelLarge,
@@ -309,11 +315,10 @@ fun AssetDetailScreen(
                             }
                         },
                         contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                    ) { Text("›".localized(), style = MaterialTheme.typography.titleLarge) }
+                    ) { Text(stringResource(R.string.label_text_3), style = MaterialTheme.typography.titleLarge) }
                 }
             }
 
-            // Halaman bisa di-slide ke samping
             HorizontalPager(
                 state = pagerState,
                 modifier = Modifier
@@ -357,7 +362,6 @@ fun AssetDetailScreen(
                         .padding(horizontal = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    // 1 Baris Ringkas: Masuk | Keluar | Total | Akumulasi
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         colors = CardDefaults.cardColors(
@@ -370,14 +374,13 @@ fun AssetDetailScreen(
                                 .padding(horizontal = 10.dp, vertical = 10.dp),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            SummaryStat("Masuk".localized(), incomeTotal, Color(0xFF4CAF50), Modifier.weight(1f))
-                            SummaryStat("Keluar".localized(), expenseTotal, Color(0xFFEF5350), Modifier.weight(1f))
-                            SummaryStat("Total".localized(), periodNet, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
-                            SummaryStat("Akumulasi".localized(), currentBalance, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
+                            SummaryStat(stringResource(R.string.label_masuk), incomeTotal, Color(0xFF4CAF50), Modifier.weight(1f))
+                            SummaryStat(stringResource(R.string.label_keluar), expenseTotal, Color(0xFFEF5350), Modifier.weight(1f))
+                            SummaryStat(stringResource(R.string.label_total), periodNet, MaterialTheme.colorScheme.onSurface, Modifier.weight(1f))
+                            SummaryStat(stringResource(R.string.label_akumulasi), currentBalance, MaterialTheme.colorScheme.primary, Modifier.weight(1f))
                         }
                     }
 
-                    // Daftar Transaksi Ringkas
                     if (periodTx.isEmpty()) {
                         Box(
                             modifier = Modifier
@@ -386,7 +389,7 @@ fun AssetDetailScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Belum ada transaksi di periode ini.".localized(),
+                                text = stringResource(R.string.label_belum_ada_transaksi_di_periode_ini),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -419,14 +422,17 @@ fun AssetDetailScreen(
                                     val subtitle = when (tx.kind) {
                                         "transfer" -> {
                                             if (tx.toWalletId == wallet.id) {
-                                                val fromName = allWallets.find { it.id == tx.walletId }?.name ?: "Dompet"
-                                                "Transfer dari $fromName"
+                                                val fromName = allWallets.find { it.id == tx.walletId }?.name
+                                                    ?: stringResource(R.string.label_dompet)
+                                                stringResource(R.string.label_transfer_dari_name, fromName)
                                             } else {
-                                                val toName = allWallets.find { it.id == tx.toWalletId }?.name ?: "Dompet"
-                                                "Transfer ke $toName"
+                                                val toName = allWallets.find { it.id == tx.toWalletId }?.name
+                                                    ?: stringResource(R.string.label_dompet)
+                                                stringResource(R.string.label_transfer_ke_name, toName)
                                             }
                                         }
-                                        else -> categories.find { it.id == tx.categoryId }?.name ?: "Tanpa Kategori"
+                                        else -> categories.find { it.id == tx.categoryId }?.name
+                                            ?: stringResource(R.string.label_tanpa_kategori)
                                     }
 
                                     Row(
@@ -445,13 +451,13 @@ fun AssetDetailScreen(
                                                 overflow = TextOverflow.Ellipsis
                                             )
                                             Text(
-                                                text = subtitle.localized(),
+                                                text = subtitle,
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                         Text(
-                                            text = "$sign${formatRupiah(tx.amount)}".localized(),
+                                            text = stringResource(R.string.label_signed_amount, sign, formatRupiah(tx.amount)),
                                             style = MaterialTheme.typography.bodyMedium,
                                             fontWeight = FontWeight.SemiBold,
                                             color = amtColor
@@ -464,7 +470,7 @@ fun AssetDetailScreen(
                             }
                         }
                     } else {
-                        val monthFormat = remember(AppLanguageState.current) {
+                        val monthFormat = remember(currentAppLocale()) {
                             SimpleDateFormat("MMMM", currentAppLocale())
                         }
                         val summaries = remember(periodTx, wallet.id) {
@@ -516,12 +522,12 @@ fun AssetDetailScreen(
                                     )
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         Text(
-                                            text = "+${formatRupiah(inc)}".localized(),
+                                            text = stringResource(R.string.label_income_amount_short, formatRupiah(inc)),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFF4CAF50)
                                         )
                                         Text(
-                                            text = "-${formatRupiah(exp)}".localized(),
+                                            text = stringResource(R.string.label_expense_amount_short, formatRupiah(exp)),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = Color(0xFFEF5350)
                                         )

@@ -6,11 +6,8 @@ import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
-import com.tabungan.app.ui.AppLanguage
 import com.tabungan.app.ui.AUTO_DEBIT_TAG
-import com.tabungan.app.ui.appLocale
 import com.tabungan.app.ui.formatRupiah
-import com.tabungan.app.ui.localized
 import uniffi.tabungan_core.TabunganApp
 import java.io.File
 import java.text.SimpleDateFormat
@@ -26,13 +23,11 @@ class BillCheckWorker(
     override suspend fun doWork(): Result {
         return runCatching {
             NotificationHelper.createChannel(applicationContext)
-            val savedLanguage = applicationContext
-                .getSharedPreferences("tabungan_prefs", Context.MODE_PRIVATE)
-                .getString("app_language", AppLanguage.INDONESIAN.name)
-            val appLanguage = runCatching {
-                AppLanguage.valueOf(savedLanguage ?: AppLanguage.INDONESIAN.name)
-            }.getOrDefault(AppLanguage.INDONESIAN)
-
+            val prefs = applicationContext.getSharedPreferences(
+                "tabungan_prefs",
+                Context.MODE_PRIVATE
+            )
+            val currencySymbol = prefs.getString("currency_symbol", "Rp") ?: "Rp"
             val dbPath = File(applicationContext.filesDir, "tabungan.db").absolutePath
             val core = TabunganApp(dbPath)
             val now = System.currentTimeMillis() / 1000L
@@ -53,8 +48,12 @@ class BillCheckWorker(
                             if (saldo >= bill.amount) {
                                 val nextDue = if (bill.isRecurring) bill.dueDate + (30L * 86400L) else null
                                 core.payBill(bill.id, targetWalletId, now, nextDue)
-                                val title = "Autodebit Berhasil"
-                                val msg = "${bill.name} (${formatRupiah(bill.amount, appLocale(appLanguage))}) sudah otomatis dibayar."
+                                val title = applicationContext.getString(R.string.label_autodebit_berhasil)
+                                val msg = applicationContext.getString(
+                                    R.string.label_bill_name_formatrupiah_bill_amount_sudah_otomatis_dibayar,
+                                    bill.name,
+                                    formatRupiah(bill.amount, currencySymbol = currencySymbol)
+                                )
                                 NoticeStore.addOrUpdate(
                                     applicationContext,
                                     AppNotice(
@@ -67,13 +66,19 @@ class BillCheckWorker(
                                 NotificationHelper.showBillNotification(
                                     applicationContext,
                                     bill.id.toInt(),
-                                    localized(title, appLanguage),
-                                    localized(msg, appLanguage)
+                                    title,
+                                    msg
                                 )
                             } else {
-                                val wName = currentWallets.find { it.id == targetWalletId }?.name ?: "dompet"
-                                val title = "Saldo Tidak Cukup"
-                                val msg = "Saldo $wName kurang untuk autodebit ${bill.name} (${formatRupiah(bill.amount, appLocale(appLanguage))})."
+                                val wName = currentWallets.find { it.id == targetWalletId }?.name
+                                    ?: applicationContext.getString(R.string.label_dompet)
+                                val title = applicationContext.getString(R.string.label_saldo_tidak_cukup)
+                                val msg = applicationContext.getString(
+                                    R.string.label_saldo_wname_kurang_untuk_autodebit_bill_name_formatrupiah_bill_amount,
+                                    wName,
+                                    bill.name,
+                                    formatRupiah(bill.amount, currencySymbol = currencySymbol)
+                                )
                                 NoticeStore.addOrUpdate(
                                     applicationContext,
                                     AppNotice(
@@ -86,14 +91,18 @@ class BillCheckWorker(
                                 NotificationHelper.showBillNotification(
                                     applicationContext,
                                     bill.id.toInt(),
-                                    localized(title, appLanguage),
-                                    localized(msg, appLanguage)
+                                    title,
+                                    msg
                                 )
                             }
                         }
                     } else {
-                        val title = "Tagihan Jatuh Tempo"
-                        val msg = "Saatnya bayar ${bill.name} sebesar ${formatRupiah(bill.amount, appLocale(appLanguage))}."
+                        val title = applicationContext.getString(R.string.label_tagihan_jatuh_tempo)
+                        val msg = applicationContext.getString(
+                            R.string.label_saatnya_bayar_bill_name_sebesar_formatrupiah_bill_amount,
+                            bill.name,
+                            formatRupiah(bill.amount, currencySymbol = currencySymbol)
+                        )
                         NoticeStore.addOrUpdate(
                             applicationContext,
                             AppNotice(
@@ -106,8 +115,8 @@ class BillCheckWorker(
                         NotificationHelper.showBillNotification(
                             applicationContext,
                             bill.id.toInt(),
-                            localized(title, appLanguage),
-                            localized(msg, appLanguage)
+                            title,
+                            msg
                         )
                     }
                 }

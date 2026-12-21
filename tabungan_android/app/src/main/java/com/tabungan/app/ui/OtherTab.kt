@@ -1,5 +1,8 @@
 package com.tabungan.app.ui
 
+import androidx.compose.ui.res.stringResource
+import com.tabungan.app.R
+
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -19,26 +22,37 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import uniffi.tabungan_core.Category
 import uniffi.tabungan_core.Wallet
 
-enum class ThemeMode(val label: String) {
-    SYSTEM("Sistem"),
-    DARK("Gelap"),
-    LIGHT("Terang")
+enum class ThemeMode(val labelRes: Int) {
+    SYSTEM(R.string.label_sistem),
+    DARK(R.string.label_gelap),
+    LIGHT(R.string.label_terang)
 }
 
-private val storageTypes = listOf("Cash", "Bank", "E-Wallet", "Digital Bank", "Investasi")
+private data class StorageType(val value: String, val labelRes: Int)
+
+private val storageTypes = listOf(
+    StorageType("Cash", R.string.label_cash),
+    StorageType("Bank", R.string.label_bank),
+    StorageType("E-Wallet", R.string.label_e_wallet),
+    StorageType("Digital Bank", R.string.label_digital_bank),
+    StorageType("Investasi", R.string.label_investasi)
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun OtherTab(
     themeMode: ThemeMode,
-    appLanguage: AppLanguage,
-    onAppLanguageChange: (AppLanguage) -> Unit,
+    appLanguageTag: String,
+    currencySymbol: String,
+    onAppLanguageChange: (String) -> Unit,
+    onCurrencySymbolChange: (String) -> Unit,
     onThemeModeChange: (ThemeMode) -> Unit,
     wallets: List<Wallet>,
     archivedWallets: List<Wallet>,
@@ -66,8 +80,25 @@ fun OtherTab(
     var showStorageSheet by remember { mutableStateOf(false) }
     var showCategorySheet by remember { mutableStateOf(false) }
     var showArchiveSheet by remember { mutableStateOf(false) }
-    var catTab by remember { mutableIntStateOf(0) } // 0 = Pengeluaran, 1 = Pemasukan
-    var archiveTab by remember { mutableIntStateOf(0) } // 0 = Penyimpanan, 1 = Kategori
+    var catTab by remember { mutableIntStateOf(0) }
+    var archiveTab by remember { mutableIntStateOf(0) }
+    var languageMenuExpanded by remember { mutableStateOf(false) }
+    var currencyMenuExpanded by remember { mutableStateOf(false) }
+    val sortedWallets = remember(wallets, appLanguageTag) {
+        wallets.sortedAlphabetically(appLanguageTag) { it.name }
+    }
+    val sortedArchivedWallets = remember(archivedWallets, appLanguageTag) {
+        archivedWallets.sortedAlphabetically(appLanguageTag) { it.name }
+    }
+    val languageOptions = listOf(
+        "id" to stringResource(R.string.label_bahasa_indonesia),
+        "en" to stringResource(R.string.label_english)
+    )
+    val currencyOptions = listOf("Rp", "$", "€", "£", "¥")
+    val selectedLanguageLabel = languageOptions
+        .firstOrNull { it.first == appLanguageTag }
+        ?.second
+        ?: languageOptions.first().second
 
     LazyColumn(
         modifier = Modifier
@@ -76,7 +107,6 @@ fun OtherTab(
         verticalArrangement = Arrangement.spacedBy(12.dp),
         contentPadding = PaddingValues(top = 4.dp, bottom = 32.dp)
     ) {
-        // 1. Mode Tampilan
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.padding(16.dp)) {
@@ -90,7 +120,7 @@ fun OtherTab(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Mode Tampilan".localized(),
+                            text = stringResource(R.string.label_mode_tampilan),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -101,8 +131,59 @@ fun OtherTab(
                             FilterChip(
                                 selected = themeMode == mode,
                                 onClick = { onThemeModeChange(mode) },
-                                label = { Text(mode.label.localized()) }
+                                label = { Text(stringResource(mode.labelRes)) }
                             )
+                        }
+                    }
+
+                }
+            }
+        }
+
+        item {
+            ElevatedCard(modifier = Modifier.fillMaxWidth()) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text(
+                        text = stringResource(R.string.label_bahasa),
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(R.string.label_pilih_bahasa_aplikasi),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    ExposedDropdownMenuBox(
+                        expanded = languageMenuExpanded,
+                        onExpandedChange = { languageMenuExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = selectedLanguageLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = languageMenuExpanded)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = languageMenuExpanded,
+                            onDismissRequest = { languageMenuExpanded = false }
+                        ) {
+                            languageOptions.forEach { (languageTag, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        onAppLanguageChange(languageTag)
+                                        languageMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
@@ -116,29 +197,49 @@ fun OtherTab(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Bahasa".localized(),
+                        text = stringResource(R.string.label_mata_uang),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "Pilih bahasa aplikasi".localized(),
+                        text = stringResource(R.string.label_pilih_simbol_mata_uang),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        AppLanguage.entries.forEach { language ->
-                            FilterChip(
-                                selected = appLanguage == language,
-                                onClick = { onAppLanguageChange(language) },
-                                label = { Text(language.label) }
-                            )
+                    ExposedDropdownMenuBox(
+                        expanded = currencyMenuExpanded,
+                        onExpandedChange = { currencyMenuExpanded = it }
+                    ) {
+                        OutlinedTextField(
+                            value = currencySymbol,
+                            onValueChange = {},
+                            readOnly = true,
+                            trailingIcon = {
+                                ExposedDropdownMenuDefaults.TrailingIcon(expanded = currencyMenuExpanded)
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor()
+                        )
+                        ExposedDropdownMenu(
+                            expanded = currencyMenuExpanded,
+                            onDismissRequest = { currencyMenuExpanded = false }
+                        ) {
+                            currencyOptions.forEach { symbol ->
+                                DropdownMenuItem(
+                                    text = { Text(symbol) },
+                                    onClick = {
+                                        onCurrencySymbolChange(symbol)
+                                        currencyMenuExpanded = false
+                                    }
+                                )
+                            }
                         }
                     }
                 }
             }
         }
 
-        // 2. Tipe Penyimpanan (Buka Bottom Sheet)
         item {
             ElevatedCard(
                 modifier = Modifier
@@ -164,12 +265,12 @@ fun OtherTab(
                         )
                         Column {
                             Text(
-                                text = "Tipe Penyimpanan".localized(),
+                                text = stringResource(R.string.label_tipe_penyimpanan),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "${wallets.size} akun aktif".localized(),
+                                text = stringResource(R.string.label_active_accounts, wallets.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -184,7 +285,6 @@ fun OtherTab(
             }
         }
 
-        // 3. Kategori (Buka Bottom Sheet)
         item {
             ElevatedCard(
                 modifier = Modifier
@@ -210,12 +310,12 @@ fun OtherTab(
                         )
                         Column {
                             Text(
-                                text = "Kategori".localized(),
+                                text = stringResource(R.string.label_kategori),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "${expenseCategories.size} pengeluaran • ${incomeCategories.size} pemasukan".localized(),
+                                text = stringResource(R.string.label_category_summary, expenseCategories.size, incomeCategories.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -230,7 +330,6 @@ fun OtherTab(
             }
         }
 
-        // 4. Arsip (Unarchive & Hapus Permanen Penyimpanan / Kategori)
         item {
             ElevatedCard(
                 modifier = Modifier
@@ -256,12 +355,12 @@ fun OtherTab(
                         )
                         Column {
                             Text(
-                                text = "Arsip".localized(),
+                                text = stringResource(R.string.label_arsip),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "${archivedWallets.size} penyimpanan • ${archivedCategories.size} kategori".localized(),
+                                text = stringResource(R.string.label_archive_summary, archivedWallets.size, archivedCategories.size),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -276,7 +375,6 @@ fun OtherTab(
             }
         }
 
-        // 5. Keamanan (Kunci Aplikasi PIN & Biometrik)
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -293,7 +391,7 @@ fun OtherTab(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Keamanan".localized(),
+                            text = stringResource(R.string.label_keamanan),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -304,9 +402,9 @@ fun OtherTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Kunci Aplikasi (PIN)".localized(), style = MaterialTheme.typography.bodyMedium)
+                            Text(stringResource(R.string.label_kunci_aplikasi_pin), style = MaterialTheme.typography.bodyMedium)
                             Text(
-                                if (isLockEnabled) "Aktif".localized() else "Nonaktif".localized(),
+                                if (isLockEnabled) stringResource(R.string.label_aktif) else stringResource(R.string.label_nonaktif),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -323,7 +421,7 @@ fun OtherTab(
                             onClick = onSetupPinClick,
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Ubah PIN".localized())
+                            Text(stringResource(R.string.label_ubah_pin))
                         }
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -331,9 +429,9 @@ fun OtherTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Gunakan Biometrik".localized(), style = MaterialTheme.typography.bodyMedium)
+                                Text(stringResource(R.string.label_gunakan_biometrik), style = MaterialTheme.typography.bodyMedium)
                                 Text(
-                                    "Sidik jari untuk membuka".localized(),
+                                    stringResource(R.string.label_sidik_jari_untuk_membuka),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -348,7 +446,6 @@ fun OtherTab(
             }
         }
 
-        // 6. Backup, Restore & Export Excel
         item {
             ElevatedCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
@@ -365,13 +462,13 @@ fun OtherTab(
                             tint = MaterialTheme.colorScheme.primary
                         )
                         Text(
-                            text = "Cadangkan & Pulihkan Data".localized(),
+                            text = stringResource(R.string.label_cadangkan_pulihkan_data),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
                     Text(
-                        text = "Simpan berkas basis data tabungan.db ke penyimpanan lokal atau Google Drive, atau ekspor transaksi ke Excel (.xlsx).".localized(),
+                        text = stringResource(R.string.label_simpan_berkas_basis_data_tabungan_db_ke_penyimpanan_lokal_atau_google_drive_atau_ekspor_transaksi_ke_excel_xlsx),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -386,7 +483,7 @@ fun OtherTab(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Cadangkan".localized())
+                            Text(stringResource(R.string.label_cadangkan))
                         }
                         OutlinedButton(
                             onClick = onRestoreClick,
@@ -398,7 +495,7 @@ fun OtherTab(
                                 modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Pulihkan Data".localized())
+                            Text(stringResource(R.string.label_pulihkan_data))
                         }
                     }
                     OutlinedButton(
@@ -411,14 +508,13 @@ fun OtherTab(
                             modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Ekspor transaksi ke Excel (.xlsx)".localized())
+                        Text(stringResource(R.string.label_ekspor_transaksi_ke_excel_xlsx))
                     }
                 }
             }
         }
     }
 
-    // Bottom Sheet: Tipe Penyimpanan
     if (showStorageSheet) {
         ModalBottomSheet(onDismissRequest = { showStorageSheet = false }) {
             Column(
@@ -433,19 +529,19 @@ fun OtherTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Tipe Penyimpanan".localized(),
+                        text = stringResource(R.string.label_tipe_penyimpanan),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = { onAddStorageClick() }) {
-                        Text("+ Tambah".localized())
+                        Text(stringResource(R.string.label_tambah_2))
                     }
                 }
                 Spacer(modifier = Modifier.height(8.dp))
 
                 if (wallets.isEmpty()) {
                     Text(
-                        text = "Belum ada akun penyimpanan.".localized(),
+                        text = stringResource(R.string.label_belum_ada_akun_penyimpanan),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 16.dp)
@@ -456,7 +552,7 @@ fun OtherTab(
                             .fillMaxWidth()
                             .heightIn(max = 360.dp)
                     ) {
-                        items(wallets, key = { it.id }) { wallet ->
+                        items(sortedWallets, key = { it.id }) { wallet ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -467,7 +563,7 @@ fun OtherTab(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(wallet.name, style = MaterialTheme.typography.bodyLarge)
                                     Text(
-                                        text = wallet.walletType.localized(),
+                                        text = wallet.walletType,
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
@@ -478,7 +574,7 @@ fun OtherTab(
                                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                     ) {
                                         Text(
-                                            text = "Edit".localized(),
+                                            text = stringResource(R.string.label_edit),
                                             style = MaterialTheme.typography.labelSmall
                                         )
                                     }
@@ -488,7 +584,7 @@ fun OtherTab(
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                         ) {
                                             Text(
-                                                text = "Arsip".localized(),
+                                                text = stringResource(R.string.label_arsip),
                                                 style = MaterialTheme.typography.labelSmall,
                                                 color = MaterialTheme.colorScheme.error
                                             )
@@ -506,7 +602,6 @@ fun OtherTab(
         }
     }
 
-    // Bottom Sheet: Kategori
     if (showCategorySheet) {
         ModalBottomSheet(onDismissRequest = { showCategorySheet = false }) {
             Column(
@@ -521,12 +616,12 @@ fun OtherTab(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Kategori".localized(),
+                        text = stringResource(R.string.label_kategori),
                         style = MaterialTheme.typography.titleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     TextButton(onClick = { onAddCategory() }) {
-                        Text("+ Tambah".localized())
+                        Text(stringResource(R.string.label_tambah_2))
                     }
                 }
 
@@ -534,21 +629,24 @@ fun OtherTab(
                     FilterChip(
                         selected = catTab == 0,
                         onClick = { catTab = 0 },
-                        label = { Text("Pengeluaran".localized()) }
+                        label = { Text(stringResource(R.string.label_pengeluaran)) }
                     )
                     FilterChip(
                         selected = catTab == 1,
                         onClick = { catTab = 1 },
-                        label = { Text("Pemasukan".localized()) }
+                        label = { Text(stringResource(R.string.label_pemasukan)) }
                     )
                 }
 
                 Spacer(modifier = Modifier.height(8.dp))
 
                 val activeCategories = if (catTab == 0) expenseCategories else incomeCategories
+                val sortedActiveCategories = remember(activeCategories, appLanguageTag) {
+                    activeCategories.sortedAlphabetically(appLanguageTag) { it.name }
+                }
                 if (activeCategories.isEmpty()) {
                     Text(
-                        text = "Belum ada kategori.".localized(),
+                        text = stringResource(R.string.label_belum_ada_kategori),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(vertical = 16.dp)
@@ -559,7 +657,7 @@ fun OtherTab(
                             .fillMaxWidth()
                             .heightIn(max = 360.dp)
                     ) {
-                        items(activeCategories, key = { "${catTab}_${it.id}" }) { cat ->
+                        items(sortedActiveCategories, key = { "${catTab}_${it.id}" }) { cat ->
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -573,7 +671,7 @@ fun OtherTab(
                                     contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                 ) {
                                     Text(
-                                        text = "Arsip".localized(),
+                                        text = stringResource(R.string.label_arsip),
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.error
                                     )
@@ -589,7 +687,6 @@ fun OtherTab(
         }
     }
 
-    // Bottom Sheet: Arsip (Unarchive & Hapus Permanen)
     if (showArchiveSheet) {
         ModalBottomSheet(onDismissRequest = { showArchiveSheet = false }) {
             Column(
@@ -599,7 +696,7 @@ fun OtherTab(
                     .padding(bottom = 28.dp)
             ) {
                 Text(
-                    text = "Data Diarsipkan".localized(),
+                    text = stringResource(R.string.label_data_diarsipkan),
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -609,12 +706,12 @@ fun OtherTab(
                     FilterChip(
                         selected = archiveTab == 0,
                         onClick = { archiveTab = 0 },
-                        label = { Text("Penyimpanan (${archivedWallets.size})".localized()) }
+                        label = { Text(stringResource(R.string.label_account_count, archivedWallets.size)) }
                     )
                     FilterChip(
                         selected = archiveTab == 1,
                         onClick = { archiveTab = 1 },
-                        label = { Text("Kategori (${archivedCategories.size})".localized()) }
+                        label = { Text(stringResource(R.string.label_category_count, archivedCategories.size)) }
                     )
                 }
 
@@ -623,7 +720,7 @@ fun OtherTab(
                 if (archiveTab == 0) {
                     if (archivedWallets.isEmpty()) {
                         Text(
-                            text = "Tidak ada penyimpanan yang diarsipkan.".localized(),
+                            text = stringResource(R.string.label_tidak_ada_penyimpanan_yang_diarsipkan),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 16.dp)
@@ -634,7 +731,7 @@ fun OtherTab(
                                 .fillMaxWidth()
                                 .heightIn(max = 360.dp)
                         ) {
-                            items(archivedWallets, key = { "arch_w_${it.id}" }) { wallet ->
+                            items(sortedArchivedWallets, key = { "arch_w_${it.id}" }) { wallet ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -645,7 +742,7 @@ fun OtherTab(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(wallet.name, style = MaterialTheme.typography.bodyLarge)
                                         Text(
-                                            text = wallet.walletType.localized(),
+                                            text = wallet.walletType,
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -655,14 +752,14 @@ fun OtherTab(
                                             onClick = { onUnarchiveWallet(wallet.id) },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                         ) {
-                                            Text("Pulihkan".localized())
+                                            Text(stringResource(R.string.label_pulihkan))
                                         }
                                         TextButton(
                                             onClick = { onDeleteWallet(wallet.id) },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                         ) {
                                             Text(
-                                                text = "Hapus".localized(),
+                                                text = stringResource(R.string.label_hapus),
                                                 color = MaterialTheme.colorScheme.error
                                             )
                                         }
@@ -675,9 +772,12 @@ fun OtherTab(
                         }
                     }
                 } else {
+                    val sortedArchivedCategories = remember(archivedCategories, appLanguageTag) {
+                        archivedCategories.sortedAlphabetically(appLanguageTag) { it.name }
+                    }
                     if (archivedCategories.isEmpty()) {
                         Text(
-                            text = "Tidak ada kategori yang diarsipkan.".localized(),
+                            text = stringResource(R.string.label_tidak_ada_kategori_yang_diarsipkan),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(vertical = 16.dp)
@@ -688,7 +788,7 @@ fun OtherTab(
                                 .fillMaxWidth()
                                 .heightIn(max = 360.dp)
                         ) {
-                            items(archivedCategories, key = { "arch_c_${it.id}" }) { cat ->
+                            items(sortedArchivedCategories, key = { "arch_c_${it.id}" }) { cat ->
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -699,7 +799,7 @@ fun OtherTab(
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(cat.name, style = MaterialTheme.typography.bodyLarge)
                                         Text(
-                                            text = if (cat.kind == "income") "Pemasukan".localized() else "Pengeluaran".localized(),
+                                            text = if (cat.kind == "income") stringResource(R.string.label_pemasukan) else stringResource(R.string.label_pengeluaran),
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )
@@ -709,14 +809,14 @@ fun OtherTab(
                                             onClick = { onUnarchiveCategory(cat.id) },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                         ) {
-                                            Text("Pulihkan".localized())
+                                            Text(stringResource(R.string.label_pulihkan))
                                         }
                                         TextButton(
                                             onClick = { onDeleteCategory(cat.id) },
                                             contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                                         ) {
                                             Text(
-                                                text = "Hapus".localized(),
+                                                text = stringResource(R.string.label_hapus),
                                                 color = MaterialTheme.colorScheme.error
                                             )
                                         }
@@ -737,16 +837,23 @@ fun OtherTab(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AddStorageDialog(
+    appLanguageTag: String,
     onDismiss: () -> Unit,
     onConfirm: (type: String, name: String) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedType by remember { mutableStateOf(storageTypes.first()) }
     var dropdownExpanded by remember { mutableStateOf(false) }
     var accountName by remember { mutableStateOf("") }
+    val sortedStorageTypes = remember(appLanguageTag) {
+        storageTypes.sortedAlphabetically(appLanguageTag) {
+            context.getString(it.labelRes)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Tambah Tipe Penyimpanan".localized()) },
+        title = { Text(stringResource(R.string.label_tambah_tipe_penyimpanan)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ExposedDropdownMenuBox(
@@ -754,10 +861,10 @@ fun AddStorageDialog(
                     onExpandedChange = { dropdownExpanded = !dropdownExpanded }
                 ) {
                     OutlinedTextField(
-                        value = selectedType.localized(),
+                        value = stringResource(selectedType.labelRes),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Tipe Penyimpanan".localized()) },
+                        label = { Text(stringResource(R.string.label_tipe_penyimpanan)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
                         },
@@ -769,9 +876,9 @@ fun AddStorageDialog(
                         expanded = dropdownExpanded,
                         onDismissRequest = { dropdownExpanded = false }
                     ) {
-                        storageTypes.forEach { type ->
+                        sortedStorageTypes.forEach { type ->
                             DropdownMenuItem(
-                                text = { Text(type.localized()) },
+                                text = { Text(stringResource(type.labelRes)) },
                                 onClick = {
                                     selectedType = type
                                     dropdownExpanded = false
@@ -784,8 +891,8 @@ fun AddStorageDialog(
                 OutlinedTextField(
                     value = accountName,
                     onValueChange = { accountName = it },
-                    label = { Text("Nama Akun".localized()) },
-                    placeholder = { Text("Misal: BRI, Jago, GoPay, Bibit, Cash".localized()) },
+                    label = { Text(stringResource(R.string.label_nama_akun)) },
+                    placeholder = { Text(stringResource(R.string.label_misal_bri_jago_gopay_bibit_cash)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -796,17 +903,17 @@ fun AddStorageDialog(
                 onClick = {
                     val trimmed = accountName.trim()
                     if (trimmed.isNotEmpty()) {
-                        onConfirm(selectedType, trimmed)
+                        onConfirm(selectedType.value, trimmed)
                     }
                 },
                 enabled = accountName.trim().isNotEmpty()
             ) {
-                Text("Simpan".localized())
+                Text(stringResource(R.string.label_simpan))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal".localized())
+                Text(stringResource(R.string.label_batal))
             }
         }
     )
@@ -816,22 +923,29 @@ fun AddStorageDialog(
 @Composable
 fun EditStorageDialog(
     wallet: Wallet,
+    appLanguageTag: String,
     onDismiss: () -> Unit,
     onSave: (name: String, type: String, initialBalance: Long) -> Unit
 ) {
+    val context = LocalContext.current
     var selectedType by remember(wallet) {
         mutableStateOf(
-            storageTypes.firstOrNull { it.equals(wallet.walletType, ignoreCase = true) }
+            storageTypes.firstOrNull { it.value.equals(wallet.walletType, ignoreCase = true) }
                 ?: storageTypes.first()
         )
     }
     var dropdownExpanded by remember { mutableStateOf(false) }
     var accountName by remember(wallet) { mutableStateOf(wallet.name) }
     var balanceText by remember(wallet) { mutableStateOf(wallet.initialBalance.toString()) }
+    val sortedStorageTypes = remember(appLanguageTag) {
+        storageTypes.sortedAlphabetically(appLanguageTag) {
+            context.getString(it.labelRes)
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit Penyimpanan".localized()) },
+        title = { Text(stringResource(R.string.label_edit_penyimpanan)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 ExposedDropdownMenuBox(
@@ -839,10 +953,10 @@ fun EditStorageDialog(
                     onExpandedChange = { dropdownExpanded = !dropdownExpanded }
                 ) {
                     OutlinedTextField(
-                        value = selectedType.localized(),
+                        value = stringResource(selectedType.labelRes),
                         onValueChange = {},
                         readOnly = true,
-                        label = { Text("Tipe Penyimpanan".localized()) },
+                        label = { Text(stringResource(R.string.label_tipe_penyimpanan)) },
                         trailingIcon = {
                             ExposedDropdownMenuDefaults.TrailingIcon(expanded = dropdownExpanded)
                         },
@@ -854,9 +968,9 @@ fun EditStorageDialog(
                         expanded = dropdownExpanded,
                         onDismissRequest = { dropdownExpanded = false }
                     ) {
-                        storageTypes.forEach { type ->
+                        sortedStorageTypes.forEach { type ->
                             DropdownMenuItem(
-                                text = { Text(type.localized()) },
+                                text = { Text(stringResource(type.labelRes)) },
                                 onClick = {
                                     selectedType = type
                                     dropdownExpanded = false
@@ -869,7 +983,7 @@ fun EditStorageDialog(
                 OutlinedTextField(
                     value = accountName,
                     onValueChange = { accountName = it },
-                    label = { Text("Nama Akun".localized()) },
+                    label = { Text(stringResource(R.string.label_nama_akun)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -877,7 +991,7 @@ fun EditStorageDialog(
                 OutlinedTextField(
                     value = balanceText,
                     onValueChange = { balanceText = it.filter { c -> c.isDigit() } },
-                    label = { Text("Saldo Awal (Rp)".localized()) },
+                    label = { Text(stringResource(R.string.label_saldo_awal_rp)) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -889,17 +1003,17 @@ fun EditStorageDialog(
                 onClick = {
                     val trimmed = accountName.trim()
                     if (trimmed.isNotEmpty()) {
-                        onSave(trimmed, selectedType, balanceText.toLongOrNull() ?: 0L)
+                        onSave(trimmed, selectedType.value, balanceText.toLongOrNull() ?: 0L)
                     }
                 },
                 enabled = accountName.trim().isNotEmpty()
             ) {
-                Text("Perbarui".localized())
+                Text(stringResource(R.string.label_perbarui))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Batal".localized())
+                Text(stringResource(R.string.label_batal))
             }
         }
     )

@@ -8,16 +8,10 @@ import java.util.TimeZone
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
-/**
- * Generator .xlsx ringan tanpa library eksternal (ZIP + OpenXML).
- * Sheet 1 "Ringkasan": total & rincian pengeluaran per kategori.
- * Sheet 2 "Transaksi": semua transaksi (header beku, filter, format angka & tanggal).
- */
 object XlsxExporter {
 
     const val MIME_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
-    // Indeks style di styles.xml (cellXfs)
     private const val S_DEFAULT = 0
     private const val S_HEADER = 1
     private const val S_NUMBER = 2
@@ -43,8 +37,6 @@ object XlsxExporter {
         }
     }
 
-    // ---------------------------------------------------------------- sheets
-
     private fun buildSummarySheet(txs: List<Transaction>, categories: List<Category>): String {
         val categoryMap = categories.associateBy { it.id }
         val income = txs.filter { it.kind == "income" }.sumOf { it.amount }
@@ -60,7 +52,7 @@ object XlsxExporter {
         }
 
         row(str("A$r", "Ringkasan Transaksi", S_BOLD))
-        r++ // baris kosong
+        r++
         row(str("A$r", "Keterangan", S_HEADER), str("B$r", "Nilai (Rp)", S_HEADER))
         row(str("A$r", "Total Pemasukan"), num("B$r", income, S_NUMBER))
         row(str("A$r", "Total Pengeluaran"), num("B$r", expense, S_NUMBER))
@@ -70,7 +62,7 @@ object XlsxExporter {
             num("B$r", income - expense - adminFee, S_BOLD_NUMBER)
         )
         row(str("A$r", "Jumlah Transaksi"), num("B$r", txs.size.toLong(), S_NUMBER))
-        r++ // baris kosong
+        r++
 
         row(str("A$r", "Pengeluaran per Kategori", S_BOLD))
         row(str("A$r", "Kategori", S_HEADER), str("B$r", "Total (Rp)", S_HEADER))
@@ -107,16 +99,13 @@ object XlsxExporter {
         val cols = "A".."H"
         val sb = StringBuilder()
 
-        // Header
         sb.append("<row r=\"1\">")
         headers.forEachIndexed { i, h -> sb.append(str("${'A' + i}1", h, S_HEADER)) }
         sb.append("</row>")
 
-        // Data
         txs.forEachIndexed { index, tx ->
             val r = index + 2
             val ms = tx.transactionDate * 1000L
-            // Serial tanggal Excel (hari sejak 1899-12-30) dengan zona waktu lokal
             val serial = (ms + tzOffsetMs(ms)) / 86_400_000.0 + 25569.0
             val kind = when (tx.kind) {
                 "income" -> "Pemasukan"
@@ -154,8 +143,6 @@ object XlsxExporter {
         )
     }
 
-    // --------------------------------------------------------------- helpers
-
     private fun worksheet(
         cols: String,
         sheetData: String,
@@ -189,7 +176,6 @@ object XlsxExporter {
                 ch == '<' -> sb.append("&lt;")
                 ch == '>' -> sb.append("&gt;")
                 ch == '"' -> sb.append("&quot;")
-                // karakter kontrol XML 1.0 yang tidak valid dibuang
                 ch.code < 0x20 && ch != '\n' && ch != '\r' && ch != '\t' -> Unit
                 else -> sb.append(ch)
             }
@@ -202,8 +188,6 @@ object XlsxExporter {
         write(content.toByteArray(Charsets.UTF_8))
         closeEntry()
     }
-
-    // ------------------------------------------------------- static XML parts
 
     private const val XML_HEADER = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>"
 
