@@ -178,6 +178,138 @@ fun MainScreen(
         onResult = { }
     )
 
+        val notificationAction: @Composable () -> Unit = {
+        Box {
+            IconButton(
+                onClick = {
+                    showNotificationsMenu = true
+                    NoticeStore.clearUnread(context)
+                    unreadCount = 0
+                }
+            ) {
+                BadgedBox(
+                    badge = {
+                        if (unreadCount > 0) {
+                            Badge { Text(unreadCount.toString()) }
+                        }
+                    }
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Notifications,
+                        contentDescription = "Notifikasi"
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = showNotificationsMenu,
+                onDismissRequest = { showNotificationsMenu = false },
+                modifier = Modifier.width(310.dp)
+            ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Notifikasi (${appNotices.size})",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    TextButton(
+                        onClick = {
+                            NoticeStore.clearAll(context)
+                            appNotices = emptyList()
+                            unreadCount = 0
+                        },
+                        enabled = appNotices.isNotEmpty(),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = "Hapus semua",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (appNotices.isNotEmpty()) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                            }
+                        )
+                    }
+                }
+                HorizontalDivider()
+                if (appNotices.isEmpty()) {
+                    Text(
+                        text = "Belum ada notifikasi tagihan saat ini.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
+                    )
+                } else {
+                    val visibleNotices = appNotices.take(5)
+                    visibleNotices.forEachIndexed { index, notice ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                            verticalAlignment = Alignment.Top
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = notice.title,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.Bold,
+                                    color = if (notice.isWarning) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        Color(0xFF4CAF50)
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = notice.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(
+                                onClick = {
+                                    appNotices = NoticeStore.remove(context, notice.id)
+                                },
+                                modifier = Modifier.size(32.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Hapus notifikasi",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                        if (index < visibleNotices.lastIndex) {
+                            HorizontalDivider(
+                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                            )
+                        }
+                    }
+                    if (appNotices.size > 5) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+                        )
+                        Text(
+                            text = "Menampilkan 5 dari ${appNotices.size} notifikasi terbaru",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+
     fun showNotice(message: String) {
         coroutineScope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
@@ -373,141 +505,6 @@ fun MainScreen(
             )
         } else {
             Scaffold(
-                topBar = {
-                    TopAppBar(
-                        title = { Text(tabTitles[selectedTab], fontWeight = FontWeight.Bold) },
-                        actions = {
-                            Box {
-                                IconButton(
-                                    onClick = {
-                                        showNotificationsMenu = true
-                                        NoticeStore.clearUnread(context)
-                                        unreadCount = 0
-                                    }
-                                ) {
-                                    BadgedBox(
-                                        badge = {
-                                            if (unreadCount > 0) {
-                                                Badge { Text(unreadCount.toString()) }
-                                            }
-                                        }
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Outlined.Notifications,
-                                            contentDescription = "Notifikasi"
-                                        )
-                                    }
-                                }
-
-                                DropdownMenu(
-                                    expanded = showNotificationsMenu,
-                                    onDismissRequest = { showNotificationsMenu = false },
-                                    modifier = Modifier.width(310.dp)
-                                ) {
-                                    Row(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 16.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Text(
-                                            text = "Notifikasi (${appNotices.size})",
-                                            style = MaterialTheme.typography.titleSmall,
-                                            fontWeight = FontWeight.Bold
-                                        )
-                                        TextButton(
-                                            onClick = {
-                                                NoticeStore.clearAll(context)
-                                                appNotices = emptyList()
-                                                unreadCount = 0
-                                            },
-                                            enabled = appNotices.isNotEmpty(),
-                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(
-                                                text = "Hapus semua",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = if (appNotices.isNotEmpty()) {
-                                                    MaterialTheme.colorScheme.error
-                                                } else {
-                                                    MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
-                                                }
-                                            )
-                                        }
-                                    }
-                                    HorizontalDivider()
-                                    if (appNotices.isEmpty()) {
-                                        Text(
-                                            text = "Belum ada notifikasi tagihan saat ini.",
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
-                                        )
-                                    } else {
-                                        val visibleNotices = appNotices.take(5)
-                                        visibleNotices.forEachIndexed { index, notice ->
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
-                                                verticalAlignment = Alignment.Top
-                                            ) {
-                                                Column(modifier = Modifier.weight(1f)) {
-                                                    Text(
-                                                        text = notice.title,
-                                                        style = MaterialTheme.typography.labelMedium,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = if (notice.isWarning) {
-                                                            MaterialTheme.colorScheme.error
-                                                        } else {
-                                                            Color(0xFF4CAF50)
-                                                        }
-                                                    )
-                                                    Spacer(modifier = Modifier.height(2.dp))
-                                                    Text(
-                                                        text = notice.message,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                                IconButton(
-                                                    onClick = {
-                                                        appNotices = NoticeStore.remove(context, notice.id)
-                                                    },
-                                                    modifier = Modifier.size(32.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.Close,
-                                                        contentDescription = "Hapus notifikasi",
-                                                        modifier = Modifier.size(16.dp),
-                                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                                    )
-                                                }
-                                            }
-                                            if (index < visibleNotices.lastIndex) {
-                                                HorizontalDivider(
-                                                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                                )
-                                            }
-                                        }
-                                        if (appNotices.size > 5) {
-                                            HorizontalDivider(
-                                                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
-                                            )
-                                            Text(
-                                                text = "Menampilkan 5 dari ${appNotices.size} notifikasi terbaru",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    )
-                },
                 bottomBar = {
                     ExpandingBottomBar(
                         items = appNavItems,
@@ -540,6 +537,7 @@ fun MainScreen(
                             transactions = transactions,
                             wallets = wallets,
                             categories = allCategories,
+                            notificationAction = notificationAction,
                             onEditTx = { tx -> txToEdit = tx },
                             onDeleteTx = { id ->
                                 pendingConfirm = ConfirmAction(
@@ -556,12 +554,14 @@ fun MainScreen(
                         )
                         1 -> StatsTab(
                             transactions = transactions,
-                            categories = allCategories
+                            categories = allCategories,
+                            notificationAction = notificationAction
                         )
                         2 -> BillsTab(
                             pendingBills = pendingBills,
                             paidBills = paidBills,
                             wallets = wallets,
+                            notificationAction = notificationAction,
                             onPayClick = { bill -> billToPay = bill },
                             onEditClick = { bill -> billToEdit = bill },
                             onDeleteClick = { id ->

@@ -40,6 +40,7 @@ fun TransTab(
     transactions: List<Transaction>,
     wallets: List<Wallet>,
     categories: List<Category>,
+    notificationAction: @Composable () -> Unit = {},
     onEditTx: (Transaction) -> Unit,
     onDeleteTx: (Long) -> Unit
 ) {
@@ -187,6 +188,7 @@ fun TransTab(
                     )
                 }
             }
+            notificationAction()
         }
 
         AnimatedVisibility(visible = viewMode == TransViewMode.DAILY && isSearchExpanded) {
@@ -526,15 +528,30 @@ private fun MonthlySummaryList(transactions: List<Transaction>) {
     val monthFormat = remember { SimpleDateFormat("MMMM", Locale("in", "ID")) }
 
     val summaries = remember(transactions) {
-        (0..11).map { monthIndex ->
+        (0..11).mapNotNull { monthIndex ->
             val inMonth = transactions.filter { tx ->
                 val tc = Calendar.getInstance().apply { timeInMillis = tx.transactionDate * 1000L }
                 tc.get(Calendar.MONTH) == monthIndex
             }
-            val income = inMonth.filter { it.kind == "income" }.sumOf { it.amount }
-            val expense = inMonth.filter { it.kind == "expense" }.sumOf { it.amount }
-            Triple(monthIndex, income, expense)
+            if (inMonth.isEmpty()) {
+                null
+            } else {
+                val income = inMonth.filter { it.kind == "income" }.sumOf { it.amount }
+                val expense = inMonth.filter { it.kind == "expense" }.sumOf { it.amount }
+                Triple(monthIndex, income, expense)
+            }
         }.reversed()
+    }
+
+    if (summaries.isEmpty()) {
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(
+                "Belum ada transaksi di tahun ini.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        return
     }
 
     LazyColumn(

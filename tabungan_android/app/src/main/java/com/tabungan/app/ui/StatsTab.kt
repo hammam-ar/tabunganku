@@ -60,7 +60,8 @@ data class CategoryStat(
 @Composable
 fun StatsTab(
     transactions: List<Transaction>,
-    categories: List<Category>
+    categories: List<Category>,
+    notificationAction: @Composable () -> Unit = {}
 ) {
     var period by remember { mutableStateOf(StatsPeriod.MONTHLY) }
     var periodMenuExpanded by remember { mutableStateOf(false) }
@@ -83,11 +84,11 @@ fun StatsTab(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Baris atas: Dropdown periode + Toggle Pemasukan/Pengeluaran
+                // Baris 1: Dropdown periode + Ikon notifikasi
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 16.dp, end = 8.dp, top = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -120,18 +121,43 @@ fun StatsTab(
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                FilterChip(
-                    selected = selectedKind == "expense",
-                    onClick = { selectedKind = "expense" },
-                    label = { Text("Pengeluaran") }
-                )
-                FilterChip(
-                    selected = selectedKind == "income",
-                    onClick = { selectedKind = "income" },
-                    label = { Text("Pemasukan") }
-                )
-            }
+            notificationAction()
+        }
+
+        // Baris 2: Toggle Pengeluaran & Pemasukan (lebar seimbang)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FilterChip(
+                selected = selectedKind == "expense",
+                onClick = { selectedKind = "expense" },
+                label = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Pengeluaran", maxLines = 1)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
+            FilterChip(
+                selected = selectedKind == "income",
+                onClick = { selectedKind = "income" },
+                label = {
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("Pemasukan", maxLines = 1)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            )
         }
 
         // Header navigasi periode (minggu / bulan / tahun)

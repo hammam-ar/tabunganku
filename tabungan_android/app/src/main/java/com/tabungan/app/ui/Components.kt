@@ -791,12 +791,12 @@ data class NavTabItem(
 
 val appNavItems = listOf(
     NavTabItem(
-        label = "Trans.",
+        label = "Transaction",
         selectedIcon = Icons.AutoMirrored.Rounded.ReceiptLong,
         unselectedIcon = Icons.AutoMirrored.Outlined.ReceiptLong
     ),
     NavTabItem(
-        label = "Stats.",
+        label = "Statistic",
         selectedIcon = Icons.Rounded.Analytics,
         unselectedIcon = Icons.Outlined.Analytics
     ),
@@ -834,7 +834,7 @@ fun ExpandingBottomBar(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .padding(horizontal = 6.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -859,7 +859,7 @@ fun ExpandingBottomBar(
                             interactionSource = remember { MutableInteractionSource() },
                             indication = null
                         ) { onItemSelected(index) }
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                        .padding(horizontal = if (isSelected) 12.dp else 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
@@ -879,7 +879,7 @@ fun ExpandingBottomBar(
                             Text(
                                 text = item.label,
                                 color = contentColor,
-                                style = MaterialTheme.typography.labelLarge,
+                                style = MaterialTheme.typography.labelMedium,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )

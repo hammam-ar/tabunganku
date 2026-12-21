@@ -22,7 +22,8 @@ fun BillsTab(
     wallets: List<Wallet>,
     onPayClick: (Bill) -> Unit,
     onEditClick: (Bill) -> Unit,
-    onDeleteClick: (Long) -> Unit
+    onDeleteClick: (Long) -> Unit,
+    notificationAction: @Composable () -> Unit = {}
 ) {
     var selectedBill by remember { mutableStateOf<Bill?>(null) }
     var showAllPendingSheet by remember { mutableStateOf(false) }
@@ -56,13 +57,16 @@ fun BillsTab(
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold
             )
-            if (sortedPending.size > 3) {
-                TextButton(
-                    onClick = { showAllPendingSheet = true },
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                ) {
-                    Text("Lihat semua")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (sortedPending.size > 3) {
+                    TextButton(
+                        onClick = { showAllPendingSheet = true },
+                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
+                    ) {
+                        Text("Lihat semua")
+                    }
                 }
+                notificationAction()
             }
         }
 
