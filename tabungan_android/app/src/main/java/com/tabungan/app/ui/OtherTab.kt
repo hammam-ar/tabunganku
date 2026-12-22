@@ -595,7 +595,7 @@ fun OtherTab(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        uriHandler.openUri("https://github.com/hammam-ar")
+                        uriHandler.openUri("https://github.com/hammam-ar/tabungan")
                     }
                 ) {
                     Text(stringResource(R.string.label_buka_github))
