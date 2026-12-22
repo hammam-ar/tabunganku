@@ -25,3 +25,5 @@ Thumbs.db
 *.hprof
 
 **/run.ps1
+**/*.jks
+**/*.keystore

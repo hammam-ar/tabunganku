@@ -36,6 +36,12 @@
     <string name="label_autodebit">Autodebit</string>
     <string name="label_autodebit_berhasil">Autodebit Berhasil</string>
     <string name="label_bahasa">Bahasa</string>
+    <string name="label_tentang">Tentang</string>
+    <string name="label_tentang_pembuat">Tentang pembuat aplikasi</string>
+    <string name="label_dibuat_oleh">Dibuat oleh</string>
+    <string name="label_nama_pembuat">Hammam</string>
+    <string name="label_deskripsi_pembuat">Pengembang aplikasi Tabungan.</string>
+    <string name="label_buka_github">Buka GitHub</string>
     <string name="label_mata_uang">Mata Uang</string>
     <string name="label_pilih_simbol_mata_uang">Pilih simbol mata uang</string>
     <string name="label_bank">Bank</string>
