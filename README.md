@@ -98,7 +98,3 @@ tabungan_android/app/src/main/jniLibs/arm64-v8a/libtabungan_core.so
 ```
 
 Perubahan pada `tabungan_core` memerlukan pembangunan ulang library Rust untuk target Android yang sesuai dan penyalinan hasilnya ke folder `jniLibs`.
-
-## Rilis Pertama
-
-Teks untuk GitHub Release v1.0.0 tersedia di [first-release.md](./first-release.md).
